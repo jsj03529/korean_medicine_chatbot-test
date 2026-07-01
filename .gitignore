@@ -1,0 +1,48 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Local databases and generated data
+**/data/db/
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/data/oasis_probe/
+**/*.jsonl
+
+# Downloaded or generated binary artifacts
+**/downloads/
+**/artifacts/
+*.pdf
+*.zip
+*.7z
+*.tar
+*.gz
+
+# OS/editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+# Codex/local coordination
+.agents/

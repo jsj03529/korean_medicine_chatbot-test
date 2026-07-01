@@ -1,0 +1,8 @@
+article_type_filter:
+  - journal article
+  - clinical trial
+  - randomized controlled trial
+  - review
+
+optional_filters:
+  pubmed_pmc_open_access: '"pubmed pmc open access"[filter]'

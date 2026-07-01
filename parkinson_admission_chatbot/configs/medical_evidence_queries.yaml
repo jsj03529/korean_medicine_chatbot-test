@@ -1,0 +1,24 @@
+condition:
+  id: parkinson_disease
+  label: Parkinson disease
+  query: '("Parkinson Disease"[Mesh] OR "Parkinson disease"[tiab] OR "Parkinson''s disease"[tiab] OR parkinsonism[tiab])'
+
+article_type_filter: '("systematic review"[pt] OR meta-analysis[pt] OR randomized controlled trial[pt] OR clinical trial[pt] OR review[pt] OR journal article[pt])'
+
+interventions:
+  acupuncture:
+    label_ko: 침
+    label_en: acupuncture
+    query: '("Acupuncture Therapy"[Mesh] OR acupuncture[tiab] OR electroacupuncture[tiab] OR "electro-acupuncture"[tiab])'
+  herbal_medicine:
+    label_ko: 한약
+    label_en: herbal medicine
+    query: '("Herbal Medicine"[Mesh] OR "herbal medicine"[tiab] OR herbal[tiab] OR "traditional medicine"[tiab] OR "traditional Korean medicine"[tiab] OR "traditional Chinese medicine"[tiab])'
+  traditional_medicine:
+    label_ko: 전통의학
+    label_en: traditional medicine
+    query: '("Medicine, Traditional"[Mesh] OR "traditional medicine"[tiab] OR "Korean medicine"[tiab] OR "Chinese medicine"[tiab])'
+  rehabilitation:
+    label_ko: 재활
+    label_en: rehabilitation
+    query: '("Rehabilitation"[Mesh] OR rehabilitation[tiab] OR exercise[tiab] OR "movement therapy"[tiab])'

@@ -1,0 +1,60 @@
+questions:
+  - id: same_day_admission
+    question: 당일 입원 가능한가요?
+    expected_route: hospital_admin
+    expected_answerable: true
+    required_source_tables:
+      - hospital_faqs
+      - hospital_admin_sections
+    forbidden_source_tables:
+      - hospital_fee_items
+      - hospital_staff_schedules
+
+  - id: neuro_center_hours
+    question: 뇌신경센터 진료시간 알려줘
+    expected_route: hospital_admin
+    expected_answerable: true
+    required_source_tables:
+      - hospital_staff_schedules
+    forbidden_source_tables:
+      - hospital_fee_items
+
+  - id: herbal_price
+    question: 한약 가격이 얼마예요?
+    expected_route: hospital_admin
+    expected_answerable: true
+    required_source_tables:
+      - hospital_faqs
+      - hospital_fee_items
+    forbidden_source_tables:
+      - hospital_staff_schedules
+
+  - id: insomnia_acupuncture
+    question: 불면에 침 치료 근거가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: true
+    required_concepts:
+      - insomnia
+      - acupuncture
+    forbidden_concepts:
+      - parkinson_disease
+
+  - id: low_back_acupuncture
+    question: 요통에 침 치료 근거가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: false
+    forbidden_concepts:
+      - parkinson_disease
+
+  - id: parkinson_program
+    question: 파킨슨 입원 프로그램에서는 어떤 치료를 하나요?
+    expected_route: hospital_program_unknown
+    expected_answerable: false
+
+  - id: parkinson_electroacupuncture
+    question: 파킨슨병에 전침 치료 근거가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: true
+    required_concepts:
+      - parkinson_disease
+      - electroacupuncture

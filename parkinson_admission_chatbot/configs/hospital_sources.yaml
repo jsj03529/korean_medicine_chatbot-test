@@ -1,0 +1,31 @@
+hospital:
+  name: "대전대학교 대전한방병원"
+  base_url: "https://www.djuds.or.kr"
+  allowed_domains:
+    - "www.djuds.or.kr"
+  sources:
+    - id: "hours"
+      url: "https://www.djuds.or.kr/content/hours"
+      content_type: "hospital_hours"
+      patient_answer_allowed: true
+      refresh_days: 1
+    - id: "admission_discharge"
+      url: "https://www.djuds.or.kr/content/hd"
+      content_type: "admission_discharge"
+      patient_answer_allowed: true
+      refresh_days: 7
+    - id: "faq"
+      url: "https://www.djuds.or.kr/faq"
+      content_type: "faq"
+      patient_answer_allowed: true
+      refresh_days: 7
+    - id: "nonpay"
+      url: "https://www.djuds.or.kr/nonpay"
+      content_type: "nonpay"
+      patient_answer_allowed: true
+      refresh_days: 7
+    - id: "neuro_staff"
+      url: "https://www.djuds.or.kr/staff?ca_id=80"
+      content_type: "hospital_staff"
+      patient_answer_allowed: true
+      refresh_days: 1

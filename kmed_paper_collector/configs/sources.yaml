@@ -1,0 +1,10 @@
+sources:
+  pubmed:
+    enabled: true
+    base_url: "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
+  europe_pmc:
+    enabled: false
+  crossref:
+    enabled: false
+  unpaywall:
+    enabled: false

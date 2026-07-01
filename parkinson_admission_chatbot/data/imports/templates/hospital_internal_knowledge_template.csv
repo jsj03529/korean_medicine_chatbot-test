@@ -1,0 +1,2 @@
+source_id,document_type,title,body,patient_answer_allowed,needs_review,internal_only,source_file,last_updated,department,doctor_name,program_name,approved_by,approved_at,condition_concepts,symptom_concepts,intervention_concepts,source_url,notes
+sample_replace_me,hospital_program,파킨슨 입원 프로그램 예시 제목,"이 행은 작성 예시입니다. 실제 import 전에 source_id, 제목, 본문, 승인 정보, 공개 범위를 병원 자료에 맞게 교체하세요.",false,true,true,replace_with_source_file.pdf,2026-06-29,뇌신경센터,,파킨슨 입원 프로그램,,,parkinson_disease,motor_symptoms,acupuncture,,예시 행은 검토 필요 및 내부 전용으로 두어 환자 답변 후보가 되지 않습니다.

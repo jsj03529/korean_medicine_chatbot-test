@@ -1,0 +1,57 @@
+topics:
+  acupuncture:
+    korean: "침"
+    terms:
+      - acupuncture
+      - electroacupuncture
+      - auricular acupuncture
+      - acupuncture therapy
+
+  moxibustion:
+    korean: "뜸"
+    terms:
+      - moxibustion
+
+  cupping:
+    korean: "부황"
+    terms:
+      - cupping
+      - cupping therapy
+      - wet cupping
+      - dry cupping
+
+  chuna:
+    korean: "추나"
+    terms:
+      - Chuna
+      - Chuna manual therapy
+      - Korean manual therapy
+      - Tuina
+
+  tbt:
+    korean: "TBT"
+    terms:
+      - TMJ Balancing Therapy
+      - Temporomandibular Joint Balancing Therapy
+
+  acupotomy:
+    korean: "도침"
+    terms:
+      - acupotomy
+      - needle knife
+      - miniscalpel acupuncture
+
+  pharmacopuncture:
+    korean: "약침"
+    terms:
+      - pharmacopuncture
+      - herbal acupuncture
+      - bee venom pharmacopuncture
+
+  herbal_medicine:
+    korean: "한약"
+    terms:
+      - herbal medicine
+      - Korean herbal medicine
+      - traditional Korean medicine
+      - herbal formula
