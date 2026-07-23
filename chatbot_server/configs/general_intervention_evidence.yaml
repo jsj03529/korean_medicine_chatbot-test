@@ -1,0 +1,29 @@
+condition:
+  id: general_intervention
+  label: general intervention
+
+article_type_filter: '("systematic review"[pt] OR meta-analysis[pt] OR randomized controlled trial[pt])'
+
+outcome_filter: '(pain[tiab] OR sleep[tiab] OR insomnia[tiab] OR function[tiab] OR functional[tiab] OR "quality of life"[tiab] OR motor[tiab] OR mood[tiab] OR depression[tiab] OR anxiety[tiab])'
+
+interventions:
+  acupuncture:
+    label_ko: 침
+    label_en: acupuncture
+    query: '("Acupuncture Therapy"[Mesh] OR acupuncture[tiab] OR "acupuncture therapy"[tiab])'
+  electroacupuncture:
+    label_ko: 전침
+    label_en: electroacupuncture
+    query: '(electroacupuncture[tiab] OR "electro-acupuncture"[tiab])'
+  moxibustion:
+    label_ko: 뜸
+    label_en: moxibustion
+    query: '(moxibustion[tiab] OR "Moxibustion"[Mesh])'
+  pharmacopuncture:
+    label_ko: 약침
+    label_en: pharmacopuncture
+    query: '(pharmacopuncture[tiab] OR "herbal acupuncture"[tiab] OR "aqua acupuncture"[tiab])'
+  herbal_medicine:
+    label_ko: 한약
+    label_en: herbal medicine
+    query: '("Herbal Medicine"[Mesh] OR "herbal medicine"[tiab] OR herbal[tiab] OR "traditional herbal medicine"[tiab])'

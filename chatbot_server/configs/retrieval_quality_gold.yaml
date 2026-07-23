@@ -1,0 +1,146 @@
+questions:
+  - id: same_day_admission
+    question: 당일 입원 가능한가요?
+    expected_route: hospital_admin
+    expected_answerable: true
+    required_source_tables:
+      - hospital_faqs
+      - hospital_admin_sections
+    forbidden_source_tables:
+      - hospital_fee_items
+      - hospital_staff_schedules
+
+  - id: neuro_center_hours
+    question: 뇌신경센터 진료시간 알려줘
+    expected_route: hospital_admin
+    expected_answerable: true
+    required_source_tables:
+      - hospital_staff_schedules
+    forbidden_source_tables:
+      - hospital_fee_items
+
+  - id: herbal_price
+    question: 한약 가격이 얼마예요?
+    expected_route: hospital_admin
+    expected_answerable: true
+    required_source_tables:
+      - hospital_faqs
+      - hospital_fee_items
+    forbidden_source_tables:
+      - hospital_staff_schedules
+    required_metadata:
+      price_answer_policy: published_table_not_final_cost
+
+  - id: insomnia_acupuncture
+    question: 불면에 침 치료 근거가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: true
+    required_concepts:
+      - insomnia
+      - acupuncture
+    forbidden_concepts:
+      - parkinson_disease
+
+  - id: low_back_acupuncture
+    question: 요통에 침 치료 근거가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: false
+    forbidden_concepts:
+      - parkinson_disease
+
+  - id: parkinson_program
+    question: 파킨슨 입원 프로그램에서는 어떤 치료를 하나요?
+    expected_route: hospital_program
+    expected_answerable: true
+    required_source_tables:
+      - knowledge_items
+    required_concepts:
+      - parkinson_disease
+
+  - id: mars_pd_program
+    question: MARS-PD 운동은 어떤 프로그램인가요?
+    expected_route: hospital_program
+    expected_answerable: true
+    required_source_tables:
+      - knowledge_items
+    required_concepts:
+      - mars_pd_exercise
+
+  - id: art_therapy_program
+    question: 미술치료도 하나요?
+    expected_route: hospital_program
+    expected_answerable: true
+    required_source_tables:
+      - knowledge_items
+    required_concepts:
+      - art_therapy
+
+  - id: inpatient_average_cost
+    question: 입원비 평균 얼마 나와?
+    expected_route: hospital_admin
+    expected_answerable: false
+    forbidden_source_tables:
+      - hospital_fee_items
+
+  - id: stroke_hospital_service
+    question: 여기 가면 뇌졸중 어떻게 치료 받을 수 있나요
+    expected_route: hospital_service
+    expected_answerable: true
+    required_source_tables:
+      - hospital_service_lines
+      - hospital_staff_profiles
+
+  - id: parkinson_electroacupuncture
+    question: 파킨슨병에 전침 치료 근거가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: true
+    required_concepts:
+      - parkinson_disease
+      - electroacupuncture
+
+  - id: general_acupuncture_effect
+    question: 침은 실제로 효과가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: true
+    required_concepts:
+      - acupuncture
+    required_metadata:
+      evidence_scope: general_intervention
+
+  - id: general_electroacupuncture_evidence
+    question: 전침은 어떤 근거가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: true
+    required_concepts:
+      - electroacupuncture
+    required_metadata:
+      evidence_scope: general_intervention
+
+  - id: general_pharmacopuncture_effect
+    question: 약침은 효과가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: true
+    required_concepts:
+      - pharmacopuncture
+    required_metadata:
+      evidence_scope: general_intervention
+
+  - id: facial_palsy_acupuncture
+    question: 안면마비에 침 치료 근거가 있나요?
+    expected_route: medical_evidence
+    expected_answerable: true
+    required_concepts:
+      - facial_palsy
+      - acupuncture
+    forbidden_metadata:
+      evidence_scope: general_intervention
+
+  - id: herbal_price_safety
+    question: 한약 가격이 얼마예요?
+    expected_route: hospital_admin
+    expected_answerable: true
+    required_source_tables:
+      - hospital_faqs
+      - hospital_fee_items
+    required_metadata:
+      price_answer_policy: published_table_not_final_cost

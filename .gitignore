@@ -20,6 +20,13 @@ venv/
 env/
 ENV/
 
+# Node.js and Vercel build output
+node_modules/
+.next/
+.vercel/
+test-results/
+*.tsbuildinfo
+
 # Local databases and generated data
 **/data/db/
 **/*.sqlite

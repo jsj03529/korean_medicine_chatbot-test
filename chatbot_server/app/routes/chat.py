@@ -1,0 +1,192 @@
+from __future__ import annotations
+
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Request
+
+from app.answer_service import (
+    RewriteResult,
+    answer_metadata,
+    attach_conversation_context,
+    build_pack,
+    category_for_route,
+    clarification_answer,
+    complete_followup_context,
+    evidence_pack_dict,
+    generate_answer,
+    review_reason,
+    rewrite_followup_question,
+    validate_rewrite_clarification,
+    should_create_review_question,
+    should_skip_rewrite_for_safety,
+    system_error_answer,
+)
+from app.config import Settings
+from app.dependencies import get_app_settings, get_repository
+from app.errors import api_error
+from app.hybrid_service import apply_hybrid_retrieval
+from app.schemas import ChatMessageOut, ChatSessionOut, CreateMessageIn, MessageResponse, SuggestedQuestionsOut
+
+
+CHAT_SESSION_COOKIE = "kanpo_chat_session_id"
+
+router = APIRouter(prefix="/api/chat", tags=["chat"])
+
+
+@router.post("/sessions", response_model=ChatSessionOut)
+def create_session(repository=Depends(get_repository)) -> ChatSessionOut:
+    return ChatSessionOut.model_validate(repository.create_session())
+
+
+@router.get("/suggested-questions", response_model=SuggestedQuestionsOut)
+def suggested_questions() -> SuggestedQuestionsOut:
+    return SuggestedQuestionsOut(
+        questions=[
+            "입원 준비물은 무엇인가요?",
+            "파킨슨병 한의학 안내를 받고 싶어요",
+            "보호자가 확인할 행정 절차가 있나요?",
+            "내원 상담은 어떻게 예약하나요?",
+        ]
+    )
+
+
+@router.post("/messages", response_model=MessageResponse)
+def send_message(
+    payload: CreateMessageIn,
+    request: Request,
+    settings: Settings = Depends(get_app_settings),
+    repository=Depends(get_repository),
+) -> MessageResponse:
+    content = payload.content.strip()
+    if not content:
+        raise api_error(400, "VALIDATION_ERROR", "content is required")
+
+    cookie_session_id = request.cookies.get(CHAT_SESSION_COOKIE)
+    body_session_id = payload.session_id
+    if cookie_session_id and body_session_id and cookie_session_id != body_session_id:
+        raise api_error(400, "SESSION_MISMATCH", "sessionId does not match chat session cookie")
+
+    session_id = body_session_id or cookie_session_id or str(uuid4())
+    repository.ensure_session(session_id)
+    user_row = repository.insert_message(session_id=session_id, role="user", content=content)
+    recent_messages = repository.list_recent_messages(session_id, limit=7)
+    history = [message for message in recent_messages if message.get("id") != user_row.get("id")][-6:]
+    history_message_count = len(history)
+
+    if should_skip_rewrite_for_safety(content):
+        rewrite = RewriteResult(
+            standalone_question=content,
+            context_summary="",
+            is_follow_up=False,
+            needs_clarification=False,
+        )
+    else:
+        rewrite = rewrite_followup_question(content, history, settings)
+    rewrite = complete_followup_context(rewrite, content, history)
+    rewrite = validate_rewrite_clarification(rewrite, history)
+
+    if rewrite.needs_clarification and should_skip_rewrite_for_safety(rewrite.standalone_question):
+        rewrite = RewriteResult(
+            standalone_question=rewrite.standalone_question,
+            context_summary=rewrite.context_summary,
+            is_follow_up=rewrite.is_follow_up,
+            needs_clarification=False,
+            fallback_used=rewrite.fallback_used,
+            error=rewrite.error,
+        )
+
+    if rewrite.needs_clarification:
+        generated = clarification_answer(settings)
+        assistant_row = repository.insert_message(
+            session_id=session_id,
+            role="assistant",
+            content=generated.answer,
+            route=generated.route,
+            answerable=generated.answerable,
+            metadata=answer_metadata(
+                generated,
+                original_question=content,
+                rewrite=rewrite,
+                history_message_count=history_message_count,
+            ),
+        )
+        return MessageResponse(message=ChatMessageOut.model_validate(assistant_row))
+
+    pack = None
+    try:
+        pack = build_pack(rewrite.standalone_question, settings)
+        pack = attach_conversation_context(
+            pack,
+            original_question=content,
+            rewrite=rewrite,
+            history_message_count=history_message_count,
+        )
+        hybrid_result = apply_hybrid_retrieval(
+            question=rewrite.standalone_question,
+            baseline_pack=pack,
+            settings=settings,
+            repository=repository,
+            chat_message_id=user_row.get("id"),
+            conversation_context=pack.conversation_context,
+        )
+        pack = hybrid_result.pack
+        generated = generate_answer(pack, settings)
+        metadata = answer_metadata(
+            generated,
+            original_question=content,
+            rewrite=rewrite,
+            history_message_count=history_message_count,
+            extra=hybrid_result.metadata,
+        )
+    except FileNotFoundError as exc:
+        generated = system_error_answer(settings, "KB_NOT_FOUND")
+        metadata = answer_metadata(
+            generated,
+            original_question=content,
+            rewrite=rewrite,
+            history_message_count=history_message_count,
+            extra={"errorCode": "KB_NOT_FOUND", "errorMessage": str(exc)},
+        )
+    except Exception as exc:
+        generated = system_error_answer(settings, "ANSWER_GENERATION_ERROR")
+        metadata = answer_metadata(
+            generated,
+            original_question=content,
+            rewrite=rewrite,
+            history_message_count=history_message_count,
+            extra={"errorCode": "ANSWER_GENERATION_ERROR", "errorMessage": str(exc)},
+        )
+
+    assistant_row = repository.insert_message(
+        session_id=session_id,
+        role="assistant",
+        content=generated.answer,
+        route=generated.route,
+        answerable=generated.answerable,
+        metadata=metadata,
+    )
+
+    if generated.route == "system_error":
+        repository.create_unanswered_question(
+            session_id=session_id,
+            question=content,
+            category=category_for_route(generated.route, content),
+            patient_context="",
+            backend_reason=str(metadata.get("errorMessage") or "system error"),
+            route=generated.route,
+            blocked_reasons=generated.blocked_reasons,
+            evidence_pack=evidence_pack_dict(pack),
+        )
+    elif pack is not None and should_create_review_question(pack, generated):
+        repository.create_unanswered_question(
+            session_id=session_id,
+            question=content,
+            category=category_for_route(pack.route, content),
+            patient_context="",
+            backend_reason=review_reason(pack, generated),
+            route=pack.route,
+            blocked_reasons=generated.blocked_reasons or pack.blocked_reasons,
+            evidence_pack=evidence_pack_dict(pack),
+        )
+
+    return MessageResponse(message=ChatMessageOut.model_validate(assistant_row))

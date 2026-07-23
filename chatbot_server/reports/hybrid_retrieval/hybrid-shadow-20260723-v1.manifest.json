@@ -1,0 +1,61 @@
+{
+  "build_id": "3dd95cf4-12ad-5111-91ce-982c06b69c66",
+  "build_key": "hybrid-shadow-20260723-v1",
+  "embedding_model": "text-embedding-3-small",
+  "embedding_dimensions": 1536,
+  "fingerprint": "f7fbb28ddfec13815b205ec5dfb593a7f02cbc7f82f42b355fcffcecdb31bd0d",
+  "statistics": {
+    "documents": 487,
+    "units_total": 1411,
+    "units_active": 1401,
+    "units_embedded": 1401,
+    "concept_links": 4056,
+    "unit_types": {
+      "operation_fact": 26,
+      "research_claim": 1375
+    },
+    "claim_types": {
+      "clinical_effect": 545,
+      "mechanism": 238,
+      "summary": 592
+    },
+    "answer_modes": {
+      "cautious": 920,
+      "direct": 294,
+      "supportive": 161
+    },
+    "source_counts": {
+      "operation_fact": 26,
+      "operation_parent": 10,
+      "research_claim": 1375
+    }
+  },
+  "integrity": {
+    "ok": true,
+    "errors": [],
+    "warnings": []
+  },
+  "database_statistics": {
+    "units_total": 1411,
+    "units_active": 1401,
+    "units_embedded": 1401
+  },
+  "mode": "published_shadow",
+  "source_manifest": {
+    "source_sqlite": {
+      "path": "/tmp/claim-operation-release-final.nG9Y4x/chatbot.claim-operation.sqlite",
+      "sha256": "d2afea0c5849d594084d7132ccf4f96a59c98f3d2239a2cbae1f7e925356a3ab"
+    },
+    "claim_batch_id": "release-20260723",
+    "public_csv": {
+      "path": "/mnt/e/nerumi/lab/kanpo/chatbot_server/data/imports/templates/patient_operation_public_web_seed.csv",
+      "sha256": "5db4a125e0138a1e1ff194d1fb0535cde026af2f7c2ee421cfe441d46114c542"
+    },
+    "operator_csv": {
+      "path": "/mnt/e/nerumi/lab/kanpo/chatbot_server/data/imports/templates/patient_operation_operator_seed.csv",
+      "sha256": "84a4fa0f000dd56ee377bf4f9015311a33afe01c2124e42cee8698c35749605d"
+    },
+    "approved_answers_source": "supabase",
+    "approved_answer_rows": 0
+  }
+}

@@ -1,0 +1,109 @@
+hospital:
+  name: "대전대학교 대전한방병원"
+  base_url: "https://www.djuds.or.kr"
+  allowed_domains:
+    - "www.djuds.or.kr"
+  sources:
+    - id: "hours"
+      url: "https://www.djuds.or.kr/content/hours"
+      content_type: "hospital_hours"
+      patient_answer_allowed: true
+      refresh_days: 1
+    - id: "admission_discharge"
+      url: "https://www.djuds.or.kr/content/hd"
+      content_type: "admission_discharge"
+      patient_answer_allowed: true
+      refresh_days: 7
+    - id: "faq"
+      url: "https://www.djuds.or.kr/faq"
+      content_type: "faq"
+      patient_answer_allowed: true
+      refresh_days: 7
+    - id: "nonpay"
+      url: "https://www.djuds.or.kr/nonpay"
+      content_type: "nonpay"
+      patient_answer_allowed: true
+      refresh_days: 7
+    - id: "staff_all"
+      url: "https://www.djuds.or.kr/staff"
+      content_type: "hospital_staff"
+      patient_answer_allowed: true
+      refresh_days: 1
+    - id: "center_main"
+      url: "https://www.djuds.or.kr/content/mc01"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "진료센터"
+    - id: "pain_spine_center"
+      url: "https://www.djuds.or.kr/content/mc02"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "통증척추센터"
+    - id: "neuro_center"
+      url: "https://www.djuds.or.kr/content/mc03"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "뇌신경센터"
+    - id: "pain_rehab_center"
+      url: "https://www.djuds.or.kr/content/mc04"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "통증재활센터"
+    - id: "ent_skin_scalp_center"
+      url: "https://www.djuds.or.kr/content/mc05"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "안이비인후피부두피센터"
+    - id: "respiratory_immunity_center"
+      url: "https://www.djuds.or.kr/content/mc06"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "호흡기면역센터"
+    - id: "kidney_endocrine_center"
+      url: "https://www.djuds.or.kr/content/mc07"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "신장내분비센터"
+    - id: "women_obesity_center"
+      url: "https://www.djuds.or.kr/content/mc08"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "여성의학센터 / 비만센터"
+    - id: "pediatrics_center"
+      url: "https://www.djuds.or.kr/content/mc09"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "소아청소년센터"
+    - id: "mind_body_center"
+      url: "https://www.djuds.or.kr/content/mc10"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "심신의학센터"
+    - id: "medicine_center"
+      url: "https://www.djuds.or.kr/content/mc11"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "의학센터"
+    - id: "healthy_parents_center"
+      url: "https://www.djuds.or.kr/content/mc12"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "건강한엄마아빠되기센터"
+    - id: "constitution_immunity_center"
+      url: "https://www.djuds.or.kr/content/mc13"
+      content_type: "hospital_service"
+      patient_answer_allowed: true
+      refresh_days: 7
+      center_name: "체질면역센터"

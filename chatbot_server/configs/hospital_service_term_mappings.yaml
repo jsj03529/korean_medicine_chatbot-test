@@ -1,0 +1,44 @@
+# Exact-term normalization candidates for public hospital staff/service pages.
+# This file is data only; it is not wired into runtime retrieval yet.
+# Do not infer a diagnosis, a treatment recommendation, or a clinician's
+# availability from a partial term match.
+version: 1
+source_scope: djuds_staff_public_pages
+
+exact_mappings:
+  - raw_terms: [파킨슨, 파킨슨병]
+    concept_id: parkinson_disease
+    role: condition
+  - raw_terms: [손떨림, 떨림, 진전]
+    concept_id: tremor
+    role: outcome
+  - raw_terms: [보행 장애, 보행장애, 보행 불안정]
+    concept_id: gait_disturbance
+    role: outcome
+  - raw_terms: [뇌경색, 뇌출혈, 중풍, 중풍후유증]
+    concept_id: stroke
+    role: condition
+  - raw_terms: [두통, 편두통]
+    concept_id: headache_migraine
+    role: condition
+  - raw_terms: [구안와사, 안면마비]
+    concept_id: facial_palsy
+    role: condition
+  - raw_terms: [불면, 불면증]
+    concept_id: insomnia
+    role: condition
+  - raw_terms: [소화불량]
+    concept_id: functional_dyspepsia
+    role: condition
+
+# Keep these terms as display/search terms until a dedicated concept and policy
+# are agreed.  They must not be coerced into a nearby concept.
+needs_concept_or_policy:
+  - 기억력 저하
+  - 치매
+  - 어지럼증
+  - 뇌수술 후유증
+  - 감각장애
+  - 코로나19후유증
+  - 운동 알레르기
+  - 음식 및 약물 알레르기

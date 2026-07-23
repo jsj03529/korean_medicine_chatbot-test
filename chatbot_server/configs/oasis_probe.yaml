@@ -1,0 +1,36 @@
+base_url: https://oasis.kiom.re.kr
+login_required: false
+login_path: /svcmem/siteLogin.do?srch_menu_nix=05I2d7YX
+search_path: /oasis/search/search_total.jsp
+query_param: query
+search_params:
+  srch_menu_nix: JI3a9m1H
+  collection: article
+search_form_data:
+  totalSearchGubun: "1"
+detail_link_patterns:
+  - detail
+  - view
+  - article
+  - paper
+username_field_candidates:
+  - username
+  - userId
+  - loginId
+  - id
+  - mberId
+password_field_candidates:
+  - password
+  - userPw
+  - passwd
+  - pw
+searches:
+  - 파킨슨
+  - 침
+  - 한약
+  - 약침
+  - 전침
+per_query_limit: 5
+total_limit: 20
+sleep_seconds: 1.0
+output_path: data/oasis_probe/oasis_metadata_probe.jsonl

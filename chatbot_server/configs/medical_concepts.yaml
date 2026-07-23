@@ -1,0 +1,615 @@
+concepts:
+  - concept_id: parkinson_disease
+    type: condition
+    preferred_label_ko: 파킨슨병
+    preferred_label_en: Parkinson disease
+    aliases: [파킨슨, 파킨슨증, Parkinson's disease, Parkinson disease, PD, parkinsonism]
+    pubmed_terms:
+      - '"Parkinson Disease"[Mesh]'
+      - '"Parkinson disease"[tiab]'
+      - '"Parkinson''s disease"[tiab]'
+      - parkinsonism[tiab]
+    patient_terms: [파킨슨, 파킨슨병, 파킨슨증]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: G20
+        label: 파킨슨병
+      - system: ICD-10
+        code: G20
+        label: Parkinson disease
+      - system: MeSH
+        code: D010300
+        label: Parkinson Disease
+
+  - concept_id: stroke
+    type: condition
+    preferred_label_ko: 뇌졸중
+    preferred_label_en: stroke
+    aliases: [중풍, 뇌경색, 뇌출혈, stroke, cerebral infarction, intracerebral hemorrhage]
+    pubmed_terms:
+      - '"Stroke"[Mesh]'
+      - stroke[tiab]
+      - '"cerebral infarction"[tiab]'
+      - '"intracerebral hemorrhage"[tiab]'
+      - hemiplegia[tiab]
+    patient_terms: [뇌졸중, 중풍, 뇌경색, 뇌출혈]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: I63
+        label: 뇌경색증
+      - system: ICD-10
+        code: I63
+        label: Cerebral infarction
+      - system: MeSH
+        code: D020521
+        label: Stroke
+
+  - concept_id: facial_palsy
+    type: condition
+    preferred_label_ko: 안면마비
+    preferred_label_en: facial palsy
+    aliases: [구안와사, 안면신경마비, 벨마비, facial palsy, Bell palsy, Bell's palsy, facial paralysis]
+    pubmed_terms:
+      - '"Bell Palsy"[Mesh]'
+      - '"facial palsy"[tiab]'
+      - '"Bell palsy"[tiab]'
+      - '"Bell''s palsy"[tiab]'
+      - '"facial paralysis"[tiab]'
+    patient_terms: [안면마비, 구안와사, 안면신경마비]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: G51.0
+        label: 벨마비
+      - system: ICD-10
+        code: G51.0
+        label: Bell palsy
+
+  - concept_id: low_back_pain
+    type: condition
+    preferred_label_ko: 요통
+    preferred_label_en: low back pain
+    aliases: [허리통증, 허리 통증, 요추통, low back pain, back pain, lumbago]
+    pubmed_terms:
+      - '"Low Back Pain"[Mesh]'
+      - '"low back pain"[tiab]'
+      - '"back pain"[tiab]'
+      - lumbago[tiab]
+    patient_terms: [요통, 허리통증, 허리 통증]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: M54.5
+        label: 요통
+      - system: ICD-10
+        code: M54.5
+        label: Low back pain
+      - system: MeSH
+        code: D017116
+        label: Low Back Pain
+
+  - concept_id: neck_pain
+    type: condition
+    preferred_label_ko: 경부통
+    preferred_label_en: neck pain
+    aliases: [목통증, 목 통증, 목디스크 통증, cervical pain, neck pain]
+    pubmed_terms:
+      - '"Neck Pain"[Mesh]'
+      - '"neck pain"[tiab]'
+      - '"cervical pain"[tiab]'
+    patient_terms: [경부통, 목통증, 목 통증]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: M54.2
+        label: 경부통
+      - system: ICD-10
+        code: M54.2
+        label: Cervicalgia
+
+  - concept_id: knee_osteoarthritis
+    type: condition
+    preferred_label_ko: 무릎 골관절염
+    preferred_label_en: knee osteoarthritis
+    aliases: [무릎 관절염, 슬관절염, 퇴행성 무릎관절염, knee osteoarthritis, knee OA]
+    pubmed_terms:
+      - '"Osteoarthritis, Knee"[Mesh]'
+      - '"knee osteoarthritis"[tiab]'
+      - '"knee OA"[tiab]'
+      - '"osteoarthritis of the knee"[tiab]'
+    patient_terms: [무릎 골관절염, 무릎 관절염, 슬관절염]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: M17
+        label: 무릎관절증
+      - system: ICD-10
+        code: M17
+        label: Gonarthrosis
+      - system: MeSH
+        code: D020370
+        label: Osteoarthritis, Knee
+
+  - concept_id: insomnia
+    type: condition
+    preferred_label_ko: 불면
+    preferred_label_en: insomnia
+    aliases: [불면증, 수면장애, 잠을 못 잠, insomnia, sleep disturbance, sleep disorder]
+    pubmed_terms:
+      - '"Insomnia"[Mesh]'
+      - insomnia[tiab]
+      - '"sleep disturbance"[tiab]'
+      - '"sleep disorder"[tiab]'
+    patient_terms: [불면, 불면증, 수면장애]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: G47.0
+        label: 불면증
+      - system: ICD-10
+        code: G47.0
+        label: Disorders of initiating and maintaining sleep
+      - system: MeSH
+        code: D007319
+        label: Insomnia
+
+  - concept_id: depression_anxiety
+    type: condition
+    preferred_label_ko: 우울/불안
+    preferred_label_en: depression or anxiety
+    aliases: [우울, 우울증, 불안, 불안장애, depression, depressive disorder, anxiety, anxiety disorder]
+    pubmed_terms:
+      - '"Depressive Disorder"[Mesh]'
+      - '"Anxiety Disorders"[Mesh]'
+      - depression[tiab]
+      - anxiety[tiab]
+      - '"depressive disorder"[tiab]'
+      - '"anxiety disorder"[tiab]'
+    patient_terms: [우울, 우울증, 불안, 불안장애]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: F32
+        label: 우울에피소드
+      - system: ICD-10
+        code: F32
+        label: Depressive episode
+
+  - concept_id: headache_migraine
+    type: condition
+    preferred_label_ko: 두통/편두통
+    preferred_label_en: headache or migraine
+    aliases: [두통, 편두통, migraine, headache, tension headache]
+    pubmed_terms:
+      - '"Headache"[Mesh]'
+      - '"Migraine Disorders"[Mesh]'
+      - headache[tiab]
+      - migraine[tiab]
+      - '"tension headache"[tiab]'
+    patient_terms: [두통, 편두통]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: G43
+        label: 편두통
+      - system: ICD-10
+        code: G43
+        label: Migraine
+
+  - concept_id: functional_dyspepsia
+    type: condition
+    preferred_label_ko: 기능성 소화불량
+    preferred_label_en: functional dyspepsia
+    aliases: [소화불량, 더부룩함, 위장장애, functional dyspepsia, dyspepsia, indigestion]
+    pubmed_terms:
+      - '"Dyspepsia"[Mesh]'
+      - '"functional dyspepsia"[tiab]'
+      - dyspepsia[tiab]
+      - indigestion[tiab]
+    patient_terms: [기능성 소화불량, 소화불량, 더부룩함]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: K30
+        label: 기능성 소화불량
+      - system: ICD-10
+        code: K30
+        label: Functional dyspepsia
+
+  - concept_id: tremor
+    type: symptom
+    preferred_label_ko: 진전
+    preferred_label_en: tremor
+    aliases: [손떨림, 떨림, 진전, tremor]
+    pubmed_terms:
+      - tremor[tiab]
+      - tremor[Mesh]
+    patient_terms: [손떨림, 떨림, 진전]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: R25.1
+        label: 진전
+
+  - concept_id: gait_disturbance
+    type: symptom
+    preferred_label_ko: 보행장애
+    preferred_label_en: gait disturbance
+    aliases: [보행장애, 보행 불안정, 자주 넘어짐, gait, gait disturbance, falls]
+    pubmed_terms:
+      - '"gait disturbance"[tiab]'
+      - gait[tiab]
+      - falls[tiab]
+    patient_terms: [보행장애, 보행 불안정, 자주 넘어짐]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: R26
+        label: 보행 및 이동의 이상
+
+  - concept_id: rigidity
+    type: symptom
+    preferred_label_ko: 경직
+    preferred_label_en: rigidity
+    aliases: [경직, 몸이 뻣뻣함, 근육 경직, rigidity]
+    pubmed_terms:
+      - rigidity[tiab]
+    patient_terms: [경직, 몸이 뻣뻣함]
+
+  - concept_id: bradykinesia
+    type: symptom
+    preferred_label_ko: 서동
+    preferred_label_en: bradykinesia
+    aliases: [서동, 움직임이 느림, 동작 느림, bradykinesia]
+    pubmed_terms:
+      - bradykinesia[tiab]
+    patient_terms: [서동, 움직임이 느림, 동작 느림]
+
+  - concept_id: dysphagia
+    type: symptom
+    preferred_label_ko: 삼킴장애
+    preferred_label_en: dysphagia
+    aliases: [삼킴장애, 연하장애, 음식 삼키기 어려움, dysphagia]
+    pubmed_terms:
+      - dysphagia[tiab]
+      - dysphagia[Mesh]
+    patient_terms: [삼킴장애, 연하장애]
+    codes:
+      - system: KCD
+        version: KCD-8
+        code: R13
+        label: 삼킴곤란
+
+  - concept_id: fatigue
+    type: outcome
+    preferred_label_ko: 피로
+    preferred_label_en: fatigue
+    aliases: [피로, fatigue]
+    pubmed_terms:
+      - fatigue[tiab]
+      - fatigue[Mesh]
+    patient_terms: [피로]
+
+  - concept_id: nausea
+    type: outcome
+    preferred_label_ko: 오심
+    preferred_label_en: nausea
+    aliases: [오심, 구역, 메스꺼움, nausea]
+    pubmed_terms:
+      - nausea[tiab]
+      - nausea[Mesh]
+    patient_terms: [오심, 구역, 메스꺼움]
+
+  - concept_id: pain
+    type: outcome
+    preferred_label_ko: 통증
+    preferred_label_en: pain
+    aliases: [통증, 아픔, pain]
+    pubmed_terms:
+      - pain[tiab]
+      - pain[Mesh]
+    patient_terms: [통증, 아픔]
+
+  - concept_id: sleep_disturbance
+    type: outcome
+    preferred_label_ko: 수면장애
+    preferred_label_en: sleep disturbance
+    aliases: [수면장애, 불면, 잠, sleep, insomnia]
+    pubmed_terms:
+      - sleep[tiab]
+      - insomnia[tiab]
+    patient_terms: [수면장애, 불면, 잠]
+
+  - concept_id: mood_depression
+    type: outcome
+    preferred_label_ko: 우울
+    preferred_label_en: depression or mood
+    aliases: [우울, 기분, mood, depression]
+    pubmed_terms:
+      - mood[tiab]
+      - depression[tiab]
+    patient_terms: [우울, 기분]
+
+  - concept_id: motor_symptoms
+    type: outcome
+    preferred_label_ko: 운동증상
+    preferred_label_en: motor symptoms
+    aliases: [운동증상, motor symptoms, UPDRS, MDS-UPDRS]
+    pubmed_terms:
+      - '"motor symptoms"[tiab]'
+      - UPDRS[tiab]
+      - MDS-UPDRS[tiab]
+    patient_terms: [운동증상]
+
+  - concept_id: acupuncture
+    type: intervention
+    preferred_label_ko: 침
+    preferred_label_en: acupuncture
+    aliases: [침, 침술, acupuncture, acupuncture therapy, needle therapy]
+    pubmed_terms:
+      - '"Acupuncture Therapy"[Mesh]'
+      - acupuncture[tiab]
+      - '"needle therapy"[tiab]'
+    patient_terms: [침, 침술]
+    codes:
+      - system: MeSH
+        label: Acupuncture Therapy
+
+  - concept_id: electroacupuncture
+    type: intervention
+    preferred_label_ko: 전침
+    preferred_label_en: electroacupuncture
+    aliases: [전침, 전기침, electroacupuncture, electro-acupuncture]
+    pubmed_terms:
+      - electroacupuncture[tiab]
+      - '"electro-acupuncture"[tiab]'
+    patient_terms: [전침, 전기침]
+
+  - concept_id: moxibustion
+    type: intervention
+    preferred_label_ko: 뜸
+    preferred_label_en: moxibustion
+    aliases: [뜸, 구, moxibustion]
+    pubmed_terms:
+      - moxibustion[tiab]
+      - moxibustion[Mesh]
+    patient_terms: [뜸]
+
+  - concept_id: cupping
+    type: intervention
+    preferred_label_ko: 부항
+    preferred_label_en: cupping
+    aliases: [부항, 부항요법, cupping, cupping therapy]
+    pubmed_terms:
+      - '"Cupping Therapy"[Mesh]'
+      - cupping[tiab]
+    patient_terms: [부항, 부항요법]
+
+  - concept_id: chuna
+    type: intervention
+    preferred_label_ko: 추나
+    preferred_label_en: Chuna manual therapy
+    aliases: [추나, 추나요법, Chuna, Tuina, manual therapy]
+    pubmed_terms:
+      - Chuna[tiab]
+      - Tuina[tiab]
+      - '"manual therapy"[tiab]'
+    patient_terms: [추나, 추나요법]
+
+  - concept_id: tbt
+    type: intervention
+    preferred_label_ko: 턱관절균형요법
+    preferred_label_en: temporomandibular joint balancing therapy
+    aliases: [TBT, 턱관절균형요법, 턱관절 균형요법, temporomandibular joint balancing therapy]
+    pubmed_terms:
+      - '"temporomandibular joint balancing therapy"[tiab]'
+      - TBT[tiab]
+    patient_terms: [TBT, 턱관절균형요법]
+
+  - concept_id: acupotomy
+    type: intervention
+    preferred_label_ko: 도침
+    preferred_label_en: acupotomy
+    aliases: [도침, 도침요법, acupotomy, needle knife, acupotome]
+    pubmed_terms:
+      - acupotomy[tiab]
+      - '"needle knife"[tiab]'
+      - acupotome[tiab]
+    patient_terms: [도침]
+
+  - concept_id: pharmacopuncture
+    type: intervention
+    preferred_label_ko: 약침
+    preferred_label_en: pharmacopuncture
+    aliases: [약침, pharmacopuncture, herbal acupuncture, aqua acupuncture]
+    pubmed_terms:
+      - pharmacopuncture[tiab]
+      - '"herbal acupuncture"[tiab]'
+      - '"aqua acupuncture"[tiab]'
+    patient_terms: [약침]
+
+  # Keep bee venom treatment separate from pharmacopuncture.  The two terms must
+  # not be automatically treated as interchangeable in patient-facing evidence.
+  - concept_id: bee_venom_acupuncture
+    type: intervention
+    preferred_label_ko: 봉침
+    preferred_label_en: bee venom acupuncture
+    aliases: [봉침, 봉약침, 벌침, bee venom acupuncture, bee venom therapy, BV]
+    pubmed_terms:
+      - '"bee venom acupuncture"[tiab]'
+      - '"bee venom therapy"[tiab]'
+    patient_terms: [봉침, 봉약침]
+
+  - concept_id: guasha
+    type: intervention
+    preferred_label_ko: 괄사
+    preferred_label_en: gua sha
+    aliases: [괄사, 괄사요법, gua sha, guasha, scraping therapy]
+    pubmed_terms:
+      - '"gua sha"[tiab]'
+      - guasha[tiab]
+    patient_terms: [괄사, 괄사요법]
+
+  - concept_id: herbal_medicine
+    type: intervention
+    preferred_label_ko: 한약
+    preferred_label_en: herbal medicine
+    aliases: [한약, 첩약, herbal medicine, herb, herbal, traditional herbal medicine]
+    pubmed_terms:
+      - '"Herbal Medicine"[Mesh]'
+      - '"herbal medicine"[tiab]'
+      - herbal[tiab]
+      - herb[tiab]
+      - '"traditional herbal medicine"[tiab]'
+    patient_terms: [한약, 첩약]
+    codes:
+      - system: MeSH
+        label: Herbal Medicine
+
+  - concept_id: thread_embedding
+    type: intervention
+    preferred_label_ko: 매선
+    preferred_label_en: thread embedding acupuncture
+    aliases: [매선, 매선요법, thread embedding, catgut embedding, embedding acupuncture]
+    pubmed_terms:
+      - '"thread embedding"[tiab]'
+      - '"catgut embedding"[tiab]'
+      - '"embedding acupuncture"[tiab]'
+    patient_terms: [매선, 매선요법]
+
+  - concept_id: mars_pd_exercise
+    type: intervention
+    preferred_label_ko: MARS-PD 운동
+    preferred_label_en: MARS-PD exercise
+    aliases: [MARS-PD, MARS-PD 운동, MARS-PD exercise, 파킨슨 운동교육]
+    pubmed_terms:
+      - '"MARS-PD"[tiab]'
+    patient_terms: [MARS-PD, MARS-PD 운동]
+
+  # Generic exercise is deliberately distinct from the hospital-specific
+  # MARS-PD program.  Do not infer one from the other.
+  - concept_id: exercise_therapy
+    type: intervention
+    preferred_label_ko: 운동치료
+    preferred_label_en: exercise therapy
+    aliases: [운동, 운동치료, 운동 치료, 재활운동, 재활 운동, exercise, exercise therapy, aerobic exercise]
+    pubmed_terms:
+      - '"Exercise Therapy"[Mesh]'
+      - '"exercise therapy"[tiab]'
+      - exercise[tiab]
+    patient_terms: [운동, 운동치료, 재활운동]
+
+  - concept_id: art_therapy
+    type: intervention
+    preferred_label_ko: 미술치료
+    preferred_label_en: art therapy
+    aliases: [미술치료, art therapy]
+    pubmed_terms:
+      - '"art therapy"[tiab]'
+    patient_terms: [미술치료]
+
+  - concept_id: psychotherapy
+    type: intervention
+    preferred_label_ko: 심리치료
+    preferred_label_en: psychotherapy
+    aliases: [심리치료, 상담, 상담치료, psychotherapy, counseling]
+    pubmed_terms:
+      - psychotherapy[tiab]
+      - counseling[tiab]
+    patient_terms: [심리치료, 상담]
+
+  - concept_id: tai_chi
+    type: intervention
+    preferred_label_ko: 태극권
+    preferred_label_en: Tai Chi
+    aliases: [태극권, 타이치, Tai Chi, Tai Ji]
+    pubmed_terms:
+      - '"Tai Ji"[Mesh]'
+      - '"Tai Chi"[tiab]'
+      - '"Tai Ji"[tiab]'
+    patient_terms: [태극권, 타이치]
+
+  - concept_id: goodball_method
+    type: intervention
+    preferred_label_ko: 굿볼
+    preferred_label_en: Goodball method
+    aliases: [굿볼, 굿볼 메소드, Goodball, Goodball method]
+    pubmed_terms:
+      - Goodball[tiab]
+    patient_terms: [굿볼]
+
+  - concept_id: danso_breathing_training
+    type: intervention
+    preferred_label_ko: 단소 호흡 훈련
+    preferred_label_en: Danso breathing training
+    aliases: [단소, 단소 수업, 단소 호흡, 호흡훈련, breathing training]
+    pubmed_terms:
+      - '"breathing training"[tiab]'
+    patient_terms: [단소, 호흡훈련]
+
+  - concept_id: nutrition_education
+    type: intervention
+    preferred_label_ko: 영양 교육
+    preferred_label_en: nutrition education
+    aliases: [영양교육, 영양 교육, 식이교육, 식사교육, nutrition education, dietary counseling]
+    pubmed_terms:
+      - '"nutrition education"[tiab]'
+      - '"dietary counseling"[tiab]'
+    patient_terms: [영양교육, 식이교육, 식사교육]
+
+  - concept_id: fall_prevention_education
+    type: intervention
+    preferred_label_ko: 낙상 예방 교육
+    preferred_label_en: fall prevention education
+    aliases: [낙상예방, 낙상 예방, 낙상 예방 교육, fall prevention]
+    pubmed_terms:
+      - '"fall prevention"[tiab]'
+    patient_terms: [낙상예방, 낙상 예방 교육]
+
+  - concept_id: physical_therapy
+    type: intervention
+    preferred_label_ko: 물리치료
+    preferred_label_en: physical therapy
+    aliases: [물리치료, 물리 치료, 재활치료, physiotherapy, physical therapy]
+    pubmed_terms:
+      - '"Physical Therapy Modalities"[Mesh]'
+      - '"physical therapy"[tiab]'
+      - physiotherapy[tiab]
+    patient_terms: [물리치료, 재활치료]
+
+  - concept_id: herbal_steam_therapy
+    type: intervention
+    preferred_label_ko: 한방 훈증/온열
+    preferred_label_en: herbal steam and thermal therapy
+    aliases: [훈증, 한방 훈증, 온열치료, 온열 요법, herbal steam, thermal therapy]
+    pubmed_terms:
+      - '"herbal steam"[tiab]'
+      - '"thermal therapy"[tiab]'
+    patient_terms: [훈증, 한방 훈증, 온열치료]
+
+  # Broad traditional-medicine scope.  It is not evidence for any particular
+  # modality and should therefore not be expanded into a treatment claim.
+  - concept_id: traditional_medicine_general
+    type: intervention
+    preferred_label_ko: 한의학/전통의학
+    preferred_label_en: traditional medicine
+    aliases: [한의학, 전통의학, 한의학/전통의학, 전통 의학, Korean medicine, traditional medicine, traditional Chinese medicine, TCM]
+    pubmed_terms:
+      - '"Medicine, Korean Traditional"[Mesh]'
+      - '"traditional medicine"[tiab]'
+      - '"Korean medicine"[tiab]'
+    patient_terms: [한의학, 전통의학]
+
+  # This is an evidence-topic classifier, not a patient treatment intervention.
+  # Claim conversion intentionally leaves SCI_Paper intervention='약리학' unmapped.
+  - concept_id: pharmacology_topic
+    type: topic
+    preferred_label_ko: 약리학
+    preferred_label_en: pharmacology
+    aliases: [약리학, 약리, pharmacology, pharmacological]
+    pubmed_terms:
+      - pharmacology[tiab]
+      - pharmacological[tiab]
+    patient_terms: []

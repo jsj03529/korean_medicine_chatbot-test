@@ -1,0 +1,9 @@
+beautifulsoup4>=4.12
+fastapi>=0.117
+openai>=1.0
+psycopg[binary,pool]>=3.2
+pydantic>=2
+pydantic-settings>=2
+python-dotenv>=1
+PyYAML>=6
+requests>=2.31
