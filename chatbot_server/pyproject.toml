@@ -27,7 +27,7 @@ where = [".", "src"]
 include = ["app*", "admission_chatbot*"]
 
 [tool.vercel]
-entrypoint = "app.main:app"
+entrypoint = "api.index:app"
 
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]

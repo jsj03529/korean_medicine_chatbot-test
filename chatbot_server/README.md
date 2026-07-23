@@ -7,8 +7,16 @@ Vercel Python Runtime + FastAPI backend for the Kanpo chatbot frontend.
 ```bash
 uv run --extra dev pytest -q -s
 uv run python -c "from app.main import app; print(app.title)"
+uv run python -c "from api.index import app; print(app.title)"
 uv run --extra dev uvicorn app.main:app --reload --port 8000
 ```
+
+## Vercel deployment
+
+- Set the Vercel project Root Directory to `chatbot_server`.
+- Keep Framework Preset on FastAPI or automatic detection.
+- Do not set custom Build Command or Output Directory values.
+- Vercel loads `api/index.py`, which exports the application from `app/main.py`.
 
 ## Required environment
 
