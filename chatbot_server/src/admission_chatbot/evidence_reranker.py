@@ -193,6 +193,12 @@ def parse_rerank_decisions(
             # logistics facts; a model must not reject it only because the user
             # did not mention a medical concept.
             concept_match = True
+            if reject_reason == "wrong_operation_topic":
+                reject_reason = None
+            if operation_policy_corrects_premise(candidate):
+                relevance = max(relevance, 3)
+                directly_answers = True
+                reject_reason = None
         decisions[candidate_id] = RankedCandidate(
             candidate=candidate,
             relevance=relevance,
@@ -215,6 +221,14 @@ def parse_rerank_decisions(
     return sorted(
         decisions.values(),
         key=lambda item: (-item.relevance, -item.candidate.rrf_score, item.candidate.unit_id),
+    )
+
+
+def operation_policy_corrects_premise(candidate: HybridCandidate) -> bool:
+    searchable = normalize(f"{candidate.title} {candidate.retrieval_text} {candidate.answer_text}")
+    return any(
+        term in searchable
+        for term in ("시행하지않", "이용할수없", "이용불가", "운영하지않", "금지")
     )
 
 

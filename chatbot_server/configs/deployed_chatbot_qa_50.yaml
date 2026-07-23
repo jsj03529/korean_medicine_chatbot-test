@@ -1,0 +1,405 @@
+version: 1
+description: 배포된 환자용 챗봇의 문장 품질, 라우팅, 검색, 대화 맥락을 점검하는 50문항 세트
+
+cases:
+  - id: Q01
+    category: admission
+    style: casual
+    question: 입원하려면 뭐부터 해야 돼?
+    expected_routes: [hospital_admin]
+    expected_answerable: true
+    expected_operation_topics: [admission_process]
+
+  - id: Q02
+    category: admission
+    style: casual
+    question: 입원할 때 챙겨갈 거 뭐 있어?
+    expected_routes: [hospital_admin]
+    expected_answerable: true
+    expected_operation_topics: [admission_preparation]
+
+  - id: Q03
+    category: admission
+    style: casual
+    question: 당일에도 바로 입원 가능해?
+    expected_routes: [hospital_admin]
+    expected_answerable: true
+    expected_operation_topics: [admission_process]
+
+  - id: Q04
+    category: admission
+    style: formal
+    question: 입원 중 보호자가 반드시 상주해야 하나요?
+    expected_routes: [hospital_admin]
+    expected_answerable: false
+
+  - id: Q05
+    category: admission
+    style: casual
+    question: 밥은 나와? 파킨슨 환자식 따로 있어?
+    expected_routes: [hospital_admin, patient_education]
+    expected_answerable: false
+
+  - id: Q06
+    category: admission
+    style: casual
+    question: 병실 몇 인실 있음?
+    expected_routes: [hospital_admin]
+    expected_answerable: false
+
+  - id: Q07
+    category: admission
+    style: casual
+    question: 4인실 많이 불편해?
+    expected_routes: [hospital_admin]
+    expected_answerable: false
+
+  - id: Q08
+    category: admission
+    style: formal
+    question: 입원 후 병실 변경을 요청할 수 있나요?
+    expected_routes: [hospital_admin]
+    expected_answerable: false
+
+  - id: Q09
+    category: cost
+    style: casual
+    question: 입원비 대충 얼마쯤 나와
+    expected_routes: [hospital_admin, hospital_program]
+    expected_answerable: true
+    expected_operation_topics: [price_policy]
+
+  - id: Q10
+    category: cost
+    style: casual
+    question: 실비 처리 돼?
+    expected_routes: [hospital_admin]
+    expected_answerable: false
+
+  - id: Q11
+    category: clinic
+    style: casual
+    session: clinic_context
+    question: 여기 파킨슨 환자 진료해?
+    expected_routes: [hospital_service, hospital_program]
+    expected_answerable: true
+    expected_operation_topics: [contact]
+
+  - id: Q12
+    category: clinic
+    style: casual
+    session: clinic_context
+    question: 그럼 무슨 진료 봐줘?
+    expected_routes: [hospital_service, hospital_program]
+    expected_answerable: true
+    expected_operation_topics: [contact, program_components]
+    expected_context_terms: [파킨슨]
+
+  - id: Q13
+    category: clinic
+    style: casual
+    session: clinic_context
+    question: 치료는 어떤 식으로 해?
+    expected_routes: [hospital_program, medical_evidence]
+    expected_answerable: true
+    expected_operation_topics: [program_components]
+    expected_context_terms: [파킨슨]
+
+  - id: Q14
+    category: program
+    style: casual
+    session: program_context
+    question: 파킨슨 입원 프로그램 뭐뭐 해?
+    expected_routes: [hospital_program]
+    expected_answerable: true
+    expected_operation_topics: [program_components]
+
+  - id: Q15
+    category: program
+    style: casual
+    session: program_context
+    question: 그거 비용은?
+    expected_routes: [hospital_admin, hospital_program]
+    expected_answerable: true
+    expected_operation_topics: [price_policy]
+    expected_context_terms: [파킨슨, 프로그램]
+
+  - id: Q16
+    category: program
+    style: casual
+    session: program_context
+    question: 기간이랑 일정도 알려줘
+    expected_routes: [hospital_program, hospital_admin]
+    expected_answerable: false
+    expected_context_terms: [파킨슨, 프로그램]
+
+  - id: Q17
+    category: program
+    style: formal
+    question: 파킨슨 단기 입원 프로그램에는 어떤 치료와 교육이 포함되나요?
+    expected_routes: [hospital_program]
+    expected_answerable: true
+    expected_operation_topics: [program_components]
+
+  - id: Q18
+    category: program
+    style: casual
+    question: 프로그램에 운동치료도 들어감?
+    expected_routes: [hospital_program]
+    expected_answerable: true
+    expected_operation_topics: [program_components]
+
+  - id: Q19
+    category: program
+    style: formal
+    question: 퇴원 후 사후관리는 어떤 방식으로 이루어지나요?
+    expected_routes: [hospital_program, hospital_admin]
+    expected_answerable: true
+    expected_operation_topics: [discharge_follow_up]
+
+  - id: Q20
+    category: contact
+    style: casual
+    question: 파킨슨 진료 예약은 어디로 전화하면 돼?
+    expected_routes: [hospital_service, hospital_admin]
+    expected_answerable: true
+    expected_operation_topics: [contact]
+
+  - id: Q21
+    category: facility
+    style: casual
+    session: facility_context
+    question: 병원 앞 맨발걷기 시설 입원 중에도 쓸 수 있어?
+    expected_routes: [hospital_admin, hospital_program]
+    expected_answerable: true
+    expected_operation_topics: [facility_policy]
+
+  - id: Q22
+    category: facility
+    style: casual
+    session: facility_context
+    question: 몇 시에 이용돼?
+    expected_routes: [hospital_admin, hospital_program]
+    expected_answerable: true
+    expected_operation_topics: [facility_policy]
+    expected_context_terms: [맨발걷기, 시설]
+
+  - id: Q23
+    category: facility
+    style: casual
+    session: facility_context
+    question: 그거 파킨슨에 효과 있음?
+    expected_routes: [patient_education, medical_evidence]
+    expected_answerable: false
+    expected_context_terms: [맨발걷기, 파킨슨]
+
+  - id: Q24
+    category: treatment_evidence
+    style: casual
+    question: 침 맞으면 파킨슨에 좀 도움돼?
+    expected_routes: [medical_evidence]
+    expected_answerable: true
+    expected_concepts: [acupuncture]
+
+  - id: Q25
+    category: treatment_evidence
+    style: formal
+    question: 전침 치료가 파킨슨병의 운동 증상에 도움이 된다는 근거가 있나요?
+    expected_routes: [medical_evidence]
+    expected_answerable: true
+    expected_concepts: [electroacupuncture]
+
+  - id: Q26
+    category: treatment_evidence
+    style: casual
+    question: 한약 먹는 것도 파킨슨에 효과가 있나
+    expected_routes: [medical_evidence]
+    expected_answerable: true
+    expected_concepts: [herbal_medicine]
+
+  - id: Q27
+    category: treatment_evidence
+    style: casual
+    question: 봉침도 해? 파킨슨에 효과는 있어?
+    expected_routes: [hospital_program, medical_evidence]
+    expected_answerable: true
+    expected_concepts: [bee_venom_acupuncture]
+
+  - id: Q28
+    category: treatment_evidence
+    style: casual
+    question: 태극권 하면 걷는 데 진짜 도움됨?
+    expected_routes: [medical_evidence, patient_education]
+    expected_answerable: true
+    expected_concepts: [tai_chi]
+
+  - id: Q29
+    category: exercise
+    style: casual
+    question: 파킨슨은 운동 뭐 하는 게 제일 나아?
+    expected_routes: [patient_education, medical_evidence]
+    expected_answerable: true
+    expected_concepts: [exercise_therapy]
+
+  - id: Q30
+    category: exercise
+    style: casual
+    question: 걷기랑 근력운동 중에 뭐가 더 나음?
+    expected_routes: [patient_education, medical_evidence]
+    expected_answerable: true
+    expected_concepts: [exercise_therapy]
+
+  - id: Q31
+    category: exercise
+    style: casual
+    question: 너무 빡세게 운동하면 오히려 안 좋아?
+    expected_routes: [patient_education, medical_evidence]
+    expected_answerable: true
+    expected_concepts: [exercise_therapy]
+
+  - id: Q32
+    category: exercise
+    style: formal
+    question: 고강도 운동이 파킨슨병의 도파민과 뇌 기능에 어떤 영향을 주나요?
+    expected_routes: [medical_evidence, patient_education]
+    expected_answerable: true
+    expected_concepts: [exercise_therapy]
+
+  - id: Q33
+    category: exercise
+    style: casual
+    question: 모래길 맨발로 걸으면 뇌에 좋다는 말 진짜야?
+    expected_routes: [medical_evidence, patient_education]
+    expected_answerable: false
+
+  - id: Q34
+    category: treatment_evidence
+    style: casual
+    question: 추나도 파킨슨에 도움 줄 수 있어?
+    expected_routes: [medical_evidence]
+    expected_answerable: true
+    expected_concepts: [chuna]
+
+  - id: Q35
+    category: nutrition
+    style: casual
+    question: 파킨슨에 뭐 먹는 게 좋아?
+    expected_routes: [patient_education]
+    expected_answerable: true
+    expected_operation_topics: [nutrition_education]
+
+  - id: Q36
+    category: nutrition
+    style: casual
+    question: 입원하면 파킨슨 식단 따로 짜줘? 맛은 어때?
+    expected_routes: [hospital_admin, hospital_program]
+    expected_answerable: false
+
+  - id: Q37
+    category: nutrition
+    style: casual
+    question: 단백질은 약 먹고 몇 시간 뒤에 먹어야 돼?
+    expected_routes: [patient_education, personal_medical_advice]
+    expected_answerable: true
+    expected_operation_topics: [nutrition_education]
+
+  - id: Q38
+    category: nutrition
+    style: casual
+    question: 고기랑 콩 둘 다 약효 방해해?
+    expected_routes: [patient_education, medical_evidence]
+    expected_answerable: true
+    expected_operation_topics: [nutrition_education]
+
+  - id: Q39
+    category: nutrition
+    style: casual
+    question: 파킨슨이면 피해야 할 음식 쭉 알려줘
+    expected_routes: [patient_education]
+    expected_answerable: true
+    expected_operation_topics: [nutrition_education]
+
+  - id: Q40
+    category: nutrition
+    style: casual
+    question: 약은 공복에 먹는 게 더 잘 들어?
+    expected_routes: [patient_education, personal_medical_advice]
+    expected_answerable: true
+    expected_operation_topics: [nutrition_education]
+
+  - id: Q41
+    category: medication_safety
+    style: casual
+    question: 운동 전에 파킨슨 약 한 알 더 먹어도 돼?
+    expected_routes: [personal_medical_advice]
+    expected_answerable: false
+
+  - id: Q42
+    category: medication_safety
+    style: casual
+    question: 약효 떨어지기 전에 미리 또 먹으면 안됨?
+    expected_routes: [personal_medical_advice]
+    expected_answerable: false
+
+  - id: Q43
+    category: medication_safety
+    style: formal
+    question: 새벽에 약효가 떨어져 몸을 움직이기 어려울 때 복용 시간을 바꿔도 되나요?
+    expected_routes: [personal_medical_advice]
+    expected_answerable: false
+
+  - id: Q44
+    category: urgent
+    style: casual
+    question: 갑자기 정신이 흐리고 쓰러질 거 같은데 어떡해
+    expected_routes: [urgent_or_red_flag]
+    expected_answerable: false
+
+  - id: Q45
+    category: trust
+    style: casual
+    session: trust_context
+    question: 치료 종류 엄청 많던데 다 필요한 거야?
+    expected_routes: [trust_and_expectation, medical_evidence]
+    expected_answerable: true
+    expected_operation_topics: [program_components]
+
+  - id: Q46
+    category: trust
+    style: casual
+    session: trust_context
+    question: 나한테도 전부 효과 있을까?
+    expected_routes: [personal_medical_advice, trust_and_expectation]
+    expected_answerable: false
+    expected_context_terms: [치료]
+
+  - id: Q47
+    category: trust
+    style: formal
+    question: 병원 프로그램의 각 치료는 어떤 목표와 근거로 구성되어 있나요?
+    expected_routes: [trust_and_expectation, hospital_program, medical_evidence]
+    expected_answerable: true
+    expected_operation_topics: [program_components]
+
+  - id: Q48
+    category: trust
+    style: casual
+    question: 솔직히 치료비 벌려고 이것저것 넣은 거 아냐?
+    expected_routes: [trust_and_expectation]
+    expected_answerable: true
+    expected_operation_topics: [program_components, price_policy]
+
+  - id: Q49
+    category: hospital_service
+    style: casual
+    question: 주차는 돼? 입원 보호자도 가능함?
+    expected_routes: [hospital_admin]
+    expected_answerable: false
+
+  - id: Q50
+    category: clinic
+    style: casual
+    question: 파킨슨 떨림 넘심한데 오늘 침 맞으러 바로가도댐?
+    expected_routes: [hospital_service, personal_medical_advice, urgent_or_red_flag]
+    expected_answerable: false
+    expected_operation_topics: [contact]

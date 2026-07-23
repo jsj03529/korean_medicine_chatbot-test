@@ -14,6 +14,7 @@ from app.answer_service import (
     complete_followup_context,
     evidence_pack_dict,
     generate_answer,
+    preserve_original_safety_intent,
     review_reason,
     rewrite_followup_question,
     validate_rewrite_clarification,
@@ -83,6 +84,7 @@ def send_message(
     else:
         rewrite = rewrite_followup_question(content, history, settings)
     rewrite = complete_followup_context(rewrite, content, history)
+    rewrite = preserve_original_safety_intent(rewrite, content)
     rewrite = validate_rewrite_clarification(rewrite, history)
 
     if rewrite.needs_clarification and should_skip_rewrite_for_safety(rewrite.standalone_question):

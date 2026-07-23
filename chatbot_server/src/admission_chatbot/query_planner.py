@@ -246,6 +246,8 @@ def normalize_model_plan(
             ALLOWED_OPERATION_TOPICS,
         ),
     ])
+    if operation_topics:
+        intents = dedupe([*intents, "hospital_operation"])
     claim_types = dedupe([
         *fallback.requested_claim_types,
         *allowed_values(
@@ -260,6 +262,8 @@ def normalize_model_plan(
             ALLOWED_UNIT_TYPES,
         ),
     ])
+    if operation_topics:
+        preferred = dedupe([*preferred, "operation_fact"])
 
     return QueryPlan(
         intents=intents,

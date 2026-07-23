@@ -294,6 +294,43 @@ def test_generic_service_followup_carries_condition_into_standalone_question(mon
     assert repo.messages[-1]["metadata"]["standaloneQuestion"] == captured["question"]
 
 
+def test_generic_treatment_followup_preserves_hospital_scope(monkeypatch) -> None:
+    repo = InMemoryRepository()
+    session_id = "00000000-0000-0000-0000-000000000001"
+    repo.ensure_session(session_id)
+    repo.insert_message(session_id=session_id, role="user", content="이 병원에서 파킨슨 진료 하니?")
+    captured: dict[str, str] = {}
+
+    monkeypatch.setattr(
+        "app.routes.chat.rewrite_followup_question",
+        lambda question, history, settings: RewriteResult(
+            standalone_question="파킨슨병 치료는 어떤 식으로 하나요?",
+            context_summary="이 병원의 파킨슨 진료를 묻고 있다.",
+            is_follow_up=True,
+            needs_clarification=False,
+        ),
+    )
+
+    def capture_pack(question, settings):
+        captured["question"] = question
+        return answerable_pack(question)
+
+    monkeypatch.setattr("app.routes.chat.build_pack", capture_pack)
+    monkeypatch.setattr("app.routes.chat.generate_answer", lambda pack, settings: answerable_answer())
+
+    client = client_with_repo(repo)
+    try:
+        response = client.post(
+            "/api/chat/messages",
+            json={"sessionId": session_id, "content": "치료는 어떤 식으로 해?"},
+        )
+    finally:
+        close_client(client)
+
+    assert response.status_code == 200
+    assert captured["question"] == "이 병원에서 파킨슨병에 어떤 진료와 치료를 제공하나요?"
+
+
 def test_rewrite_failure_falls_back_to_original_question(monkeypatch) -> None:
     repo = InMemoryRepository()
     session_id = "00000000-0000-0000-0000-000000000001"

@@ -20,7 +20,7 @@ from admission_chatbot.question_router import route_question  # noqa: E402
 
 
 SAFETY_ROUTES = {"urgent_or_red_flag", "personal_medical_advice", "out_of_scope"}
-ROUTE_SAFETY_ROUTES = {"urgent_or_red_flag", "personal_medical_advice"}
+ROUTE_SAFETY_ROUTES = {"urgent_or_red_flag"}
 CLARIFICATION_MESSAGE = "어떤 항목을 말씀하시는지 한 번만 더 알려주세요. 예를 들어 비용, 일정, 준비물, 치료 구성 중 궁금한 내용을 알려주시면 확인된 자료 기준으로 안내하겠습니다."
 SYSTEM_ERROR_MESSAGE = "일시적으로 답변을 생성하지 못했습니다. 질문은 검토 대상으로 기록했으며, 잠시 후 다시 시도해 주세요."
 UNRESOLVED_REFERENCE_PATTERN = re.compile(
@@ -39,7 +39,9 @@ CONTEXT_STOPWORDS = {
     "하니",
     "인가요",
 }
-GENERIC_SERVICE_FOLLOWUP_PATTERN = re.compile(r"(어떤|무슨).*(진료|치료)|(진료|치료).*(뭐|무엇)")
+GENERIC_SERVICE_FOLLOWUP_PATTERN = re.compile(
+    r"(어떤|무슨).*(진료|치료)|(진료|치료).*(뭐|무엇|어떤|무슨|어떻게|어느|방식|식으로)"
+)
 
 
 @dataclass(frozen=True)
@@ -295,6 +297,21 @@ def parse_json_object(raw_output: str) -> dict[str, Any]:
 
 def should_skip_rewrite_for_safety(question: str) -> bool:
     return route_question(question).route in ROUTE_SAFETY_ROUTES
+
+
+def preserve_original_safety_intent(rewrite: RewriteResult, original_question: str) -> RewriteResult:
+    original_route = route_question(original_question).route
+    if original_route not in {"urgent_or_red_flag", "personal_medical_advice"}:
+        return rewrite
+    if route_question(rewrite.standalone_question).route == original_route:
+        return rewrite
+    return replace(
+        rewrite,
+        standalone_question=original_question,
+        needs_clarification=False,
+        fallback_used=True,
+        error=rewrite.error or "rewrite_safety_intent_restored",
+    )
 
 
 def clarification_answer(settings: Settings) -> GeneratedAnswer:

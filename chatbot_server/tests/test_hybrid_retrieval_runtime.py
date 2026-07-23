@@ -113,6 +113,26 @@ def test_model_plan_cannot_remove_explicit_intervention() -> None:
     assert plan.explicit_intervention is True
 
 
+def test_operation_topic_always_enables_operation_units() -> None:
+    payload = claim_plan_payload()
+    payload["operationTopics"] = ["nutrition_education"]
+    plan = build_query_plan(
+        "파킨슨에 뭐 먹는 게 좋아?",
+        {},
+        runtime_settings(),
+        decision=RouteDecision(
+            route="patient_education",
+            reason="patient education",
+            matched_terms=[],
+            retrieval_routes=["patient_education"],
+        ),
+        client=StaticPlannerClient(payload),
+    )
+
+    assert "hospital_operation" in plan.intents
+    assert "operation_fact" in plan.preferred_unit_types
+
+
 def test_general_operation_plan_searches_all_operation_topics() -> None:
     payload = operation_plan_payload()
     payload["operationTopics"] = ["general_operation"]
@@ -202,6 +222,31 @@ def test_reranker_uses_operation_topic_when_model_marks_concept_false() -> None:
     decision["conceptMatch"] = False
     result = rerank_evidence(
         "입원 절차는 어떻게 되나요?",
+        plan,
+        [operation],
+        runtime_settings(),
+        client=StaticRerankerClient([decision]),
+    )
+
+    assert result.ranked[0].accepted is True
+
+
+def test_reranker_accepts_negative_policy_that_corrects_question_premise() -> None:
+    plan = fallback_query_plan("병원 앞 맨발걷기 시설은 몇 시에 이용돼?")
+    operation = replace(
+        candidate("operation", "operation_fact", operation_topic="facility_policy"),
+        retrieval_text="입원 기간 중 외부 맨발걷기는 시행하지 않습니다.",
+        answer_text="입원 기간 중 병원 외부 맨발걷기는 안전상 시행하지 않습니다.",
+    )
+    decision = accepted_decision("operation")
+    decision.update(
+        relevance=1,
+        directlyAnswersQuestion=False,
+        conceptMatch=False,
+        rejectReason="wrong_operation_topic",
+    )
+    result = rerank_evidence(
+        "병원 앞 맨발걷기 시설은 몇 시에 이용돼?",
         plan,
         [operation],
         runtime_settings(),

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from typing import Any, Protocol
 
@@ -26,6 +27,15 @@ PATIENT_FRIENDLY_STYLE_POLICY = (
     "for example '여러 연구를 모아 분석한 연구'. "
     "Do not guarantee effects, cure, individual suitability, prescription decisions, or final costs."
 )
+
+CITATION_MARKER_PATTERN = re.compile(r"\s*\[(?:\d+)(?:\s*[,;-]\s*\d+)*\]")
+PATIENT_TEXT_REPLACEMENTS = {
+    "현재 저장된 문헌 자료": "현재 확인된 연구 자료",
+    "현재 준비된 답변 범위": "현재 확인 가능한 내용",
+    "현재 KB": "현재 확인된 자료",
+    "Evidence Card": "확인된 자료",
+    "evidence_items": "확인된 자료",
+}
 
 
 @dataclass(frozen=True)
@@ -152,14 +162,14 @@ def deterministic_blocked_message(pack: EvidencePack) -> str:
     if pack.route == "personal_medical_advice":
         return "개별 환자의 진단, 처방, 복약 조정, 치료 선택은 챗봇으로 답하기 어렵습니다. 담당 의료진과 상담해야 합니다."
     if pack.route == "hospital_program_unknown":
-        return "파킨슨 입원 프로그램의 세부 치료 구성에 대해 확인된 병원 자료가 없습니다. 공개 정보 밖의 프로그램 내용은 추정하지 않습니다."
+        return "확인된 병원 안내에서 질문하신 세부 내용을 찾지 못했습니다. 프로그램 구성과 현재 운영 여부는 내원 전 병원에 문의해 주세요."
     if pack.route == "medical_evidence":
-        return "현재 저장된 문헌 자료만으로는 이 질문에 답할 만큼 충분한 근거를 확인하지 못했습니다."
+        return "확인된 연구 자료에서는 질문하신 내용을 충분히 확인하기 어렵습니다. 일반적인 치료 가능성은 진료실에서 현재 상태와 함께 상담해 주세요."
     if pack.route == "hospital_admin":
         if any("평균 입원비" in reason or "총 입원비" in reason for reason in pack.blocked_reasons):
             return "평균 입원비나 총 입원비를 확인할 수 있는 공개 자료가 없습니다. 실제 비용은 진료, 검사, 치료 횟수, 처방, 병실, 추가 처치에 따라 달라질 수 있어 병원 원무/상담 창구에 확인해야 합니다."
-        return "현재 병원 공개 자료에서 이 질문에 답할 수 있는 확인된 정보를 찾지 못했습니다."
-    return "현재 준비된 답변 범위에 포함되지 않는 질문입니다."
+        return "확인된 병원 안내에서 질문하신 정보를 찾지 못했습니다. 정확한 내용은 병원 원무·상담 창구에 문의해 주세요."
+    return "질문하신 내용 중 지금 확인해 드릴 수 있는 정보가 부족합니다. 필요한 항목을 조금 더 구체적으로 알려주시거나 내원 상담 시 확인해 주세요."
 
 
 def build_answer_prompt(pack: EvidencePack) -> list[dict[str, str]]:
@@ -170,7 +180,7 @@ def build_answer_prompt(pack: EvidencePack) -> list[dict[str, str]]:
         "Do not infer hospital programs, clinical effects, fees, schedules, or medical advice beyond the evidence. "
         "If the evidence does not answer the question, say the provided sources do not contain enough confirmed information. "
         "Return valid JSON only with keys: answer, used_evidence_item_ids, safety_notes. "
-        "Cite evidence by including bracketed source numbers like [1] in the answer. "
+        "Do not include citation numbers, source indices, bracketed references such as [1], or internal identifiers in answer. "
         + PATIENT_FRIENDLY_STYLE_POLICY
     )
     if pack.route == "medical_evidence":
@@ -326,7 +336,7 @@ def has_curated_items(items: list[EvidencePackItem]) -> bool:
 
 def parse_model_answer(pack: EvidencePack, raw_output: str, model: str | None) -> GeneratedAnswer:
     parsed = parse_json_object(raw_output)
-    answer = str(parsed.get("answer") or "").strip()
+    answer = sanitize_patient_answer(str(parsed.get("answer") or ""))
     if not answer:
         answer = "모델 응답을 답변 형식으로 해석하지 못했습니다. 현재 KB 근거를 바탕으로 다시 생성해야 합니다."
 
@@ -351,6 +361,15 @@ def parse_model_answer(pack: EvidencePack, raw_output: str, model: str | None) -
         used_evidence_item_ids=used_ids,
         blocked_reasons=[],
     )
+
+
+def sanitize_patient_answer(answer: str) -> str:
+    text = CITATION_MARKER_PATTERN.sub("", answer or "")
+    for internal, patient_text in PATIENT_TEXT_REPLACEMENTS.items():
+        text = text.replace(internal, patient_text)
+    text = re.sub(r"[ \t]+\n", "\n", text)
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    return text.strip()
 
 
 def parse_json_object(raw_output: str) -> dict[str, Any]:
