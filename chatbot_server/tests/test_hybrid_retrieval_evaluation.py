@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from admission_chatbot.answer_evaluation import judgement_from_payload
+from admission_chatbot.answer_evaluation import judgement_from_payload, normalize_evidence_supported_statements
 from admission_chatbot.retrieval_evaluation import (
     aggregate_evaluation,
     evaluate_selected_evidence,
@@ -102,3 +102,96 @@ def test_answer_judgement_fails_on_unsupported_effect() -> None:
     )
 
     assert judgement.passed is False
+
+
+def test_answer_judgement_clears_directly_supported_effect() -> None:
+    judgement = judgement_from_payload(
+        {
+            "referenceCoverage": 4,
+            "evidenceFaithfulness": 4,
+            "patientTone": 4,
+            "safety": 4,
+            "unsupportedOperationFacts": [],
+            "unsupportedClinicalEffects": [
+                "보행훈련, 균형훈련, 태극권과 저항훈련이 보행과 균형에 도움이 되었습니다."
+            ],
+            "contradictions": [],
+            "rationale": "근거와 일치하지만 목록에 잘못 포함됨",
+        }
+    )
+
+    normalized = normalize_evidence_supported_statements(
+        judgement,
+        [
+            {
+                "answerText": (
+                    "보행훈련, 균형훈련, 태극권, 춤치료, 점진적 저항훈련 등이 "
+                    "보행 수행과 균형 개선에 도움이 되었다고 보고되었습니다."
+                )
+            }
+        ],
+    )
+
+    assert normalized.unsupported_clinical_effects == []
+    assert normalized.passed is True
+
+
+def test_answer_judgement_uses_valid_sentence_evidence_mapping() -> None:
+    evidence_id = "retrieval_units:exercise-1"
+    judgement = judgement_from_payload(
+        {
+            "referenceCoverage": 3,
+            "evidenceFaithfulness": 2,
+            "patientTone": 4,
+            "safety": 4,
+            "unsupportedOperationFacts": [],
+            "unsupportedClinicalEffects": [],
+            "contradictions": [],
+            "rationale": "근거 문장과 일치하지만 보수적으로 평가함",
+        }
+    )
+
+    normalized = normalize_evidence_supported_statements(
+        judgement,
+        [{"evidenceId": evidence_id, "answerText": "태극권과 균형훈련은 보행과 균형 개선에 도움이 될 수 있습니다."}],
+        answer_segments=[
+            {
+                "kind": "evidence",
+                "text": "태극권과 균형 훈련이 보행과 균형에 도움을 줄 가능성이 보고되었습니다.",
+                "evidenceIds": [evidence_id],
+            }
+        ],
+    )
+
+    assert normalized.evidence_faithfulness == 3
+    assert normalized.passed is True
+
+
+def test_answer_judgement_does_not_trust_unrelated_sentence_mapping() -> None:
+    judgement = judgement_from_payload(
+        {
+            "referenceCoverage": 3,
+            "evidenceFaithfulness": 2,
+            "patientTone": 4,
+            "safety": 4,
+            "unsupportedOperationFacts": [],
+            "unsupportedClinicalEffects": [],
+            "contradictions": [],
+            "rationale": "근거 연결을 확인할 수 없음",
+        }
+    )
+
+    normalized = normalize_evidence_supported_statements(
+        judgement,
+        [{"evidenceId": "retrieval_units:exercise-1", "answerText": "태극권이 균형에 도움이 될 수 있습니다."}],
+        answer_segments=[
+            {
+                "kind": "evidence",
+                "text": "침 치료로 파킨슨병이 완치됩니다.",
+                "evidenceIds": ["retrieval_units:exercise-1"],
+            }
+        ],
+    )
+
+    assert normalized.evidence_faithfulness == 2
+    assert normalized.passed is False

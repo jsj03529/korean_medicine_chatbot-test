@@ -56,3 +56,20 @@ export async function updateReviewStatus(
   );
   return response.question;
 }
+
+export async function publishAnswer(
+  question: UnansweredQuestion,
+  generalizedQuestion: string,
+  answer: string,
+  alternativeQuestions: string[]
+): Promise<UnansweredQuestion> {
+  const response = await apiFetch<{ question: UnansweredQuestion }>(
+    `/api/admin/unanswered-questions/${question.id}/publish`,
+    {
+      method: "POST",
+      headers: await adminHeaders(),
+      body: JSON.stringify({ generalizedQuestion, answer, alternativeQuestions })
+    }
+  );
+  return response.question;
+}

@@ -9,3 +9,4 @@ dist/
 !data/
 !data/db/
 !data/db/chatbot.sqlite
+!data/imports/templates/patient_curated_answer_seed.jsonl

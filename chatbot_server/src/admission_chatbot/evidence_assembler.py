@@ -105,11 +105,13 @@ def pack_item(item: RankedCandidate) -> EvidencePackItem:
     source_type = {
         "curated_answer": "curated_answer",
         "operation_fact": "hospital_operation",
+        "patient_guidance": "patient_guidance",
         "research_claim": "evidence_claim",
     }[candidate.unit_type]
     evidence_role = {
         "curated_answer": "curated",
         "operation_fact": "operation",
+        "patient_guidance": "guidance",
         "research_claim": "claim",
     }[candidate.unit_type]
     metadata = {
@@ -133,10 +135,15 @@ def pack_item(item: RankedCandidate) -> EvidencePackItem:
     if candidate.unit_type == "operation_fact":
         metadata["operation_evidence_source_type"] = candidate.unit_metadata.get("evidence_source_type")
     document_metadata = candidate.document_metadata
+    source_table = (
+        "curated_answer_units"
+        if candidate.unit_type == "curated_answer" and candidate.unit_metadata.get("curated_overlay")
+        else "retrieval_units"
+    )
     return EvidencePackItem(
         item_id=candidate.unit_id,
         source_type=source_type,
-        source_table="retrieval_units",
+        source_table=source_table,
         title=candidate.title,
         body=candidate.answer_text,
         snippet=candidate.answer_text[:500],

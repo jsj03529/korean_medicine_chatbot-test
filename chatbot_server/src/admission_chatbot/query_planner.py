@@ -364,16 +364,20 @@ def requested_claim_types(question: str, intents: list[str]) -> list[str]:
 def detect_operation_topics(question: str) -> list[str]:
     normalized_question = normalize(question)
     rules = [
-        ("admission_preparation", ("준비물", "준비서류", "필요서류")),
-        ("admission_process", ("입원절차", "입원과정", "입원수속", "당일입원")),
+        ("admission_preparation", ("준비물", "준비서류", "필요서류", "챙겨", "가져가")),
+        ("admission_process", ("입원절차", "입원과정", "입원수속", "당일입원", "입원하려", "바로입원")),
         ("contact", ("문의처", "연락처", "전화", "예약")),
         ("price_policy", ("가격", "비용", "입원비", "보험")),
         ("facility_policy", ("맨발", "시설", "이용")),
-        ("nutrition_education", ("음식", "식이", "영양")),
+        ("nutrition_education", ("음식", "식이", "영양", "단백질", "식단", "환자식", "고기", "콩", "공복")),
         ("discharge_follow_up", ("퇴원", "사후관리", "재방문", "외래")),
         ("program_components", ("프로그램", "치료구성", "치료내용")),
     ]
-    return [topic for topic, terms in rules if any(normalize(term) in normalized_question for term in terms)]
+    topics = [topic for topic, terms in rules if any(normalize(term) in normalized_question for term in terms)]
+    medication_terms = ("약", "한약", "복용", "레보도파")
+    if "먹" in normalized_question and not any(term in normalized_question for term in medication_terms):
+        topics.append("nutrition_education")
+    return dedupe(topics)
 
 
 def normalize_operation_topics(values: list[str]) -> list[str]:

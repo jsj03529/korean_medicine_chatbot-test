@@ -2,6 +2,27 @@
 
 This directory is intentionally separated from the Vercel runtime API.
 
+## Supabase v2 migration and shadow build
+
+Apply the ordered migrations:
+
+```bash
+uv run python oneoff_db_batch/apply_supabase_migrations.py
+```
+
+Project release SQLite claims, verified operation CSVs, and the eight curated reference answers into an immutable shadow build:
+
+```bash
+uv run python oneoff_db_batch/project_hybrid_retrieval.py \
+  --source-sqlite /path/to/chatbot.claim-operation.sqlite \
+  --claim-batch-id sci-paper-claim-poc-v1 \
+  --build-key supabase-v2-YYYYMMDD-v1 \
+  --approved-answers-jsonl data/imports/templates/patient_curated_answer_seed.jsonl \
+  --manifest reports/hybrid_retrieval/supabase-v2-YYYYMMDD-v1.manifest.json
+```
+
+Keep `RETRIEVAL_BUILD_STATUS=shadow` in Preview. Activation and the switch to `active` are separate release steps.
+
 The connected Supabase database currently contains a batch table named
 `SCI_Paper`, not the runtime tables expected by the chatbot backend
 (`chat_sessions`, `chat_messages`, `unanswered_questions`, and related admin

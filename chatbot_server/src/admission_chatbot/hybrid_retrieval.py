@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any, Mapping, Protocol, Sequence
 
 from admission_chatbot.retrieval_contract import EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, validate_embedding_contract
@@ -33,6 +33,7 @@ class HybridCandidate:
     vector_rank: int | None = None
     vector_score: float | None = None
     rrf_score: float = 0.0
+    facets: list[str] = field(default_factory=list)
 
     @property
     def concept_ids(self) -> list[str]:
@@ -51,6 +52,7 @@ class HybridCandidate:
             "vectorRank": self.vector_rank,
             "vectorScore": self.vector_score,
             "rrfScore": self.rrf_score,
+            "facets": self.facets,
         }
 
 
@@ -68,23 +70,30 @@ class OpenAIQueryEmbeddingClient:
     dimensions: int = EMBEDDING_DIMENSIONS
 
     def embed_query(self, text: str) -> list[float]:
+        return self.embed_queries([text])[0]
+
+    def embed_queries(self, texts: Sequence[str]) -> list[list[float]]:
         if not self.api_key:
             raise ValueError("OPENAI_API_KEY is required for hybrid query embedding")
+        values = [str(text).strip() for text in texts]
+        if not values or any(not text for text in values):
+            raise ValueError("embedding input must contain non-empty text")
         validate_embedding_contract(self.model, self.dimensions)
         from openai import OpenAI
 
         response = OpenAI(api_key=self.api_key).embeddings.create(
             model=self.model,
-            input=text,
+            input=values,
             dimensions=self.dimensions,
             encoding_format="float",
         )
-        if not response.data:
-            raise ValueError("embedding API returned no vectors")
-        vector = list(response.data[0].embedding)
-        if len(vector) != self.dimensions:
-            raise ValueError(f"Expected {self.dimensions} dimensions, received {len(vector)}")
-        return vector
+        ordered = sorted(response.data, key=lambda item: int(item.index))
+        if len(ordered) != len(values):
+            raise ValueError("embedding API returned an unexpected number of vectors")
+        vectors = [list(item.embedding) for item in ordered]
+        if any(len(vector) != self.dimensions for vector in vectors):
+            raise ValueError(f"Expected {self.dimensions} embedding dimensions")
+        return vectors
 
 
 def reciprocal_rank_fusion(
@@ -152,6 +161,7 @@ def candidate_from_row(row: Mapping[str, Any]) -> HybridCandidate:
         document_metadata=dict(row.get("document_metadata") or {}),
         unit_metadata=dict(row.get("unit_metadata") or {}),
         concepts=normalize_concepts(row.get("concepts")),
+        facets=[str(item) for item in row.get("facets", []) if str(item)],
     )
 
 

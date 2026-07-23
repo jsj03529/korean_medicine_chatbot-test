@@ -5,7 +5,7 @@ EMBEDDING_MODEL = "text-embedding-3-small"
 EMBEDDING_DIMENSIONS = 1536
 
 BUILD_STATUSES = {"building", "shadow", "active", "retired", "failed"}
-UNIT_TYPES = {"curated_answer", "operation_fact", "research_claim"}
+UNIT_TYPES = {"curated_answer", "operation_fact", "patient_guidance", "research_claim"}
 CLAIM_TYPES = {"summary", "mechanism", "clinical_effect"}
 ANSWER_MODES = {"direct", "supportive", "cautious", "not_applicable"}
 CONCEPT_ROLES = {"condition", "intervention", "outcome", "symptom", "population", "setting", "topic"}

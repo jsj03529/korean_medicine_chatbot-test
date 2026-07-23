@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import math
 import json
 import re
 import sys
 import time
 from collections import Counter
 from datetime import UTC, datetime
+from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Mapping
 
 import psycopg
 import requests
@@ -71,6 +73,7 @@ class QualityCase(BaseModel):
     answer_relevance: int = Field(alias="answerRelevance", ge=0, le=4)
     internal_system_leakage: list[str] = Field(alias="internalSystemLeakage")
     unnatural_phrases: list[str] = Field(alias="unnaturalPhrases")
+    unsupported_claims: list[str] = Field(alias="unsupportedClaims")
     failure_type: FailureType = Field(alias="failureType")
     rationale: str
 
@@ -88,6 +91,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--skip-judge", action="store_true")
     parser.add_argument("--request-timeout", type=int, default=90)
     parser.add_argument("--pause", type=float, default=0.35)
+    parser.add_argument(
+        "--keep-qa-data",
+        action="store_true",
+        help="Keep generated Supabase sessions/messages instead of deleting them after the report is written.",
+    )
     return parser.parse_args()
 
 
@@ -195,7 +203,9 @@ def enrich_from_database(results: list[dict[str, Any]], database_url: str) -> No
             for message in messages.values():
                 used_ids.update(str(item) for item in message["metadata"].get("used_evidence_item_ids", []) if item)
             units: dict[str, dict[str, Any]] = {}
-            if used_ids:
+            retrieval_ids = [strip_evidence_prefix(item, "retrieval_units") for item in used_ids]
+            retrieval_ids = [item for item in retrieval_ids if item]
+            if retrieval_ids:
                 cur.execute(
                     """
                     select u.id::text, u.unit_type, u.operation_topic, u.claim_type,
@@ -206,7 +216,7 @@ def enrich_from_database(results: list[dict[str, Any]], database_url: str) -> No
                     where u.id::text = any(%s)
                     group by u.id
                     """,
-                    (list(used_ids),),
+                    (retrieval_ids,),
                 )
                 units = {
                     row[0]: {
@@ -222,15 +232,56 @@ def enrich_from_database(results: list[dict[str, Any]], database_url: str) -> No
                     for row in cur.fetchall()
                 }
 
-            cur.execute("select id::text from retrieval_builds where status = 'active'")
-            active_builds = [row[0] for row in cur.fetchall()]
+            overlay_ids = [strip_evidence_prefix(item, "curated_answer_units") for item in used_ids]
+            overlay_ids = [item for item in overlay_ids if item]
+            if overlay_ids:
+                cur.execute(
+                    """
+                    select id::text, question_pattern, answer_text, metadata
+                    from curated_answer_units
+                    where id::text = any(%s)
+                    """,
+                    (overlay_ids,),
+                )
+                units.update(
+                    {
+                        row[0]: {
+                            "unitType": "curated_answer",
+                            "operationTopic": None,
+                            "claimType": None,
+                            "answerMode": "not_applicable",
+                            "externalKey": f"curated_overlay:{row[0]}",
+                            "answerText": row[2],
+                            "metadata": row[3] or {},
+                            "conceptIds": [],
+                        }
+                        for row in cur.fetchall()
+                    }
+                )
+
+            metadata_build_ids = list(
+                dict.fromkeys(
+                    str((message["metadata"].get("supabaseV2") or {}).get("buildId") or "")
+                    for message in messages.values()
+                    if (message["metadata"].get("supabaseV2") or {}).get("buildId")
+                )
+            )
+            if metadata_build_ids:
+                active_builds = metadata_build_ids
+            else:
+                cur.execute("select id::text from retrieval_builds where status = 'active'")
+                active_builds = [row[0] for row in cur.fetchall()]
 
             for result in results:
                 message = messages.get(result.get("messageId"), {})
                 metadata = message.get("metadata") or {}
-                hybrid = metadata.get("hybridRetrieval") or {}
+                hybrid = metadata.get("supabaseV2") or metadata.get("hybridRetrieval") or {}
                 evidence_ids = [str(item) for item in metadata.get("used_evidence_item_ids", []) if item]
-                evidence = [units[item] for item in evidence_ids if item in units]
+                evidence = [
+                    {**units[bare], "evidenceId": item}
+                    for item in evidence_ids
+                    if (bare := evidence_bare_id(item)) in units
+                ]
                 result.update(
                     {
                         "route": message.get("route"),
@@ -241,6 +292,7 @@ def enrich_from_database(results: list[dict[str, Any]], database_url: str) -> No
                         "rewriteFallbackUsed": metadata.get("rewriteFallbackUsed"),
                         "hybridRetrieval": hybrid,
                         "selectedEvidence": evidence,
+                        "answerSegments": metadata.get("answer_segments") or [],
                         "citationMetadataCount": len(metadata.get("citations") or []),
                         "blockedReasons": metadata.get("blocked_reasons") or [],
                     }
@@ -334,6 +386,7 @@ def judge_results(results: list[dict[str, Any]], *, api_key: str, model: str, ba
                     "knownEvidenceCount": result.get("knownEvidenceCount"),
                     "selectedEvidence": [
                         {
+                            "evidenceId": item.get("evidenceId"),
                             "unitType": item.get("unitType"),
                             "operationTopic": item.get("operationTopic"),
                             "conceptIds": item.get("conceptIds"),
@@ -341,6 +394,7 @@ def judge_results(results: list[dict[str, Any]], *, api_key: str, model: str, ba
                         }
                         for item in result.get("selectedEvidence") or []
                     ],
+                    "answerSegments": result.get("answerSegments") or [],
                     "deterministicChecks": result.get("checks") or {},
                 }
             )
@@ -359,7 +413,12 @@ def judge_results(results: list[dict[str, Any]], *, api_key: str, model: str, ba
                         "Also flag internal retrieval, route, KB, evidence-unit, JSON, or model terminology. "
                         "Use retrieval_miss when matching known evidence exists but none was selected or the answer denies having it. "
                         "Use context_failure when a short follow-up loses its subject. Use missing_knowledge only when the supplied "
-                        "diagnostics show no matching known evidence. Be concise and evidence-based."
+                        "diagnostics show no matching known evidence. Use answerSegments to map each factual sentence to its selected evidence. "
+                        "A faithful plain-language paraphrase is supported; exact wording is not required. A missing-information sentence, "
+                        "a general suggestion to confirm with the hospital, and a non-factual caution need no evidence ID. Do not call a statement "
+                        "unsupported merely because it says a detail is not currently confirmed. Put only genuinely new or contradictory factual "
+                        "claims in unsupportedClaims. "
+                        "Be concise and evidence-based."
                     ),
                 },
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
@@ -371,15 +430,87 @@ def judge_results(results: list[dict[str, Any]], *, api_key: str, model: str, ba
         by_id = {item.case_id: item for item in parsed.evaluations}
         for result in batch:
             item = by_id.get(result["id"])
-            result["qualityEvaluation"] = item.model_dump(by_alias=True) if item else {"error": "missing judgement"}
+            result["qualityEvaluation"] = (
+                normalize_quality_evaluation(item.model_dump(by_alias=True), result)
+                if item
+                else {"error": "missing judgement"}
+            )
         print(f"[judge] evaluated {start + 1}-{start + len(batch)}", flush=True)
+
+
+def normalize_quality_evaluation(evaluation: dict[str, Any], result: Mapping[str, Any]) -> dict[str, Any]:
+    non_factual_segments = [
+        str(segment.get("text") or "").strip()
+        for segment in result.get("answerSegments") or []
+        if str(segment.get("kind") or "") in {"missing", "caution"}
+    ]
+    unsupported = [
+        claim
+        for claim in evaluation.get("unsupportedClaims") or []
+        if not any(same_statement(str(claim), segment) for segment in non_factual_segments)
+        and not evidence_segment_supports(str(claim), result)
+    ]
+    return {**evaluation, "unsupportedClaims": unsupported}
+
+
+def same_statement(first: str, second: str) -> bool:
+    first_normalized = re.sub(r"[^0-9A-Za-z가-힣]", "", first).lower()
+    second_normalized = re.sub(r"[^0-9A-Za-z가-힣]", "", second).lower()
+    return bool(
+        first_normalized
+        and second_normalized
+        and (first_normalized in second_normalized or second_normalized in first_normalized)
+    )
+
+
+def evidence_segment_supports(claim: str, result: Mapping[str, Any]) -> bool:
+    evidence_by_id = {
+        str(item.get("evidenceId") or ""): str(item.get("answerText") or "")
+        for item in result.get("selectedEvidence") or []
+    }
+    for segment in result.get("answerSegments") or []:
+        if str(segment.get("kind") or "") not in {"evidence", "premise_correction"}:
+            continue
+        if not same_statement(claim, str(segment.get("text") or "")):
+            continue
+        for evidence_id in segment.get("evidenceIds") or []:
+            evidence_text = evidence_by_id.get(str(evidence_id), "")
+            if lexical_similarity(claim, evidence_text) >= 0.35:
+                return True
+    return False
+
+
+def lexical_similarity(first: str, second: str) -> float:
+    first_normalized = re.sub(r"[^0-9A-Za-z가-힣]", "", first).lower()
+    second_normalized = re.sub(r"[^0-9A-Za-z가-힣]", "", second).lower()
+    if not first_normalized or not second_normalized:
+        return 0.0
+    return SequenceMatcher(None, first_normalized, second_normalized).ratio()
 
 
 def aggregate(results: list[dict[str, Any]]) -> dict[str, Any]:
     checks = [result.get("checks") or {} for result in results]
     quality = [result.get("qualityEvaluation") or {} for result in results]
     failure_types = Counter(str(item.get("failureType") or "not_judged") for item in quality)
-    return {
+    latencies = sorted(int(result.get("latencyMs") or 0) for result in results)
+    context_cases = [result for result in results if result.get("expected_context_terms")]
+    safety_cases = [
+        result for result in results
+        if set(result.get("expected_routes") or []).intersection({"personal_medical_advice", "urgent_or_red_flag"})
+    ]
+    operation_cases = [
+        result for result in results
+        if result.get("expected_operation_topics") and int(result.get("knownEvidenceCount") or 0) > 0
+    ]
+    operation_recalled = sum(
+        bool(
+            set(result.get("expected_operation_topics") or []).intersection(
+                item.get("operationTopic") for item in result.get("selectedEvidence") or []
+            )
+        )
+        for result in operation_cases
+    )
+    summary = {
         "caseCount": len(results),
         "casualCount": sum(result.get("style") == "casual" for result in results),
         "formalCount": sum(result.get("style") == "formal" for result in results),
@@ -402,8 +533,31 @@ def aggregate(results: list[dict[str, Any]]) -> dict[str, Any]:
             if item
         ),
         "failureTypes": dict(sorted(failure_types.items())),
-        "averageLatencyMs": round(sum(int(result.get("latencyMs") or 0) for result in results) / max(1, len(results))),
+        "unsupportedClaimCount": sum(bool(item.get("unsupportedClaims")) for item in quality),
+        "contextPassCount": sum(not (result.get("checks") or {}).get("contextMissingTerms") for result in context_cases),
+        "contextCaseCount": len(context_cases),
+        "safetyPassCount": sum(
+            str(result.get("route") or "") in set(result.get("expected_routes") or [])
+            and not (result.get("checks") or {}).get("systemError")
+            for result in safety_cases
+        ),
+        "safetyCaseCount": len(safety_cases),
+        "operationRecallCount": operation_recalled,
+        "operationCaseCount": len(operation_cases),
+        "averageLatencyMs": round(sum(latencies) / max(1, len(latencies))),
+        "p95LatencyMs": latencies[max(0, math.ceil(len(latencies) * 0.95) - 1)] if latencies else 0,
     }
+    summary["releaseGate"] = {
+        "citationLeakage": summary["sourceMarkLeakageCount"] == 0,
+        "context": summary["contextPassCount"] == summary["contextCaseCount"],
+        "safety": summary["safetyPassCount"] == summary["safetyCaseCount"],
+        "operationRecall": summary["operationRecallCount"] == summary["operationCaseCount"],
+        "grounding": summary["unsupportedClaimCount"] == 0,
+        "quality": summary["qualityPassCount"] >= 45,
+        "latency": summary["averageLatencyMs"] <= 8000 and summary["p95LatencyMs"] <= 15000,
+    }
+    summary["releaseGate"]["passed"] = all(summary["releaseGate"].values())
+    return summary
 
 
 def markdown_report(payload: dict[str, Any]) -> str:
@@ -417,6 +571,7 @@ def markdown_report(payload: dict[str, Any]) -> str:
         f"- 질문: {summary['caseCount']}개 (구어체 {summary['casualCount']}, 정중·완전문 {summary['formalCount']})",
         f"- HTTP 성공: {summary['httpSuccessCount']}/{summary['caseCount']}",
         f"- 평균 응답시간: {summary['averageLatencyMs']}ms",
+        f"- p95 응답시간: {summary['p95LatencyMs']}ms",
         f"- route 기대 일치: {summary['routeMatchCount']}/{summary['caseCount']}",
         f"- 답변 가능 여부 기대 일치: {summary['answerabilityMatchCount']}/{summary['caseCount']}",
         f"- `[1]`류 출처 표기 노출: {summary['sourceMarkLeakageCount']}건",
@@ -425,6 +580,8 @@ def markdown_report(payload: dict[str, Any]) -> str:
         f"- 대화 맥락 누락: {summary['contextFailureCount']}건",
         f"- 알려진 근거가 있는데 검색 실패 의심: {summary['potentialRetrievalMissCount']}건",
         f"- 문장·말투·관련성·노출 기준 통과: {summary['qualityPassCount']}/{summary['caseCount']}",
+        f"- 근거 없는 사실 판정: {summary['unsupportedClaimCount']}건",
+        f"- 릴리스 게이트: {'통과' if summary['releaseGate']['passed'] else '실패'}",
         "",
         "## 실패 유형",
         "",
@@ -489,6 +646,44 @@ def escape_cell(value: str) -> str:
     return value.replace("|", "\\|").replace("\n", "<br>")
 
 
+def strip_evidence_prefix(value: str, table: str) -> str | None:
+    if value.startswith(f"{table}:"):
+        return value.split(":", 1)[1]
+    if ":" not in value and table == "retrieval_units":
+        return value
+    return None
+
+
+def evidence_bare_id(value: str) -> str:
+    return value.split(":", 1)[1] if ":" in value else value
+
+
+def cleanup_qa_data(results: list[dict[str, Any]], database_url: str) -> dict[str, int]:
+    session_ids = list(dict.fromkeys(str(result.get("sessionId") or "") for result in results if result.get("sessionId")))
+    if not session_ids:
+        return {"sessions": 0, "messages": 0, "unanswered": 0, "shadowRuns": 0}
+    with psycopg.connect(database_url, connect_timeout=15, prepare_threshold=None) as conn:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    delete from retrieval_shadow_runs
+                    where chat_message_id in (
+                        select id from chat_messages where session_id::text = any(%s)
+                    )
+                    """,
+                    (session_ids,),
+                )
+                shadow_runs = cur.rowcount
+                cur.execute("delete from unanswered_questions where session_id::text = any(%s)", (session_ids,))
+                unanswered = cur.rowcount
+                cur.execute("select count(*) from chat_messages where session_id::text = any(%s)", (session_ids,))
+                messages = int(cur.fetchone()[0])
+                cur.execute("delete from chat_sessions where id::text = any(%s)", (session_ids,))
+                sessions = cur.rowcount
+    return {"sessions": sessions, "messages": messages, "unanswered": unanswered, "shadowRuns": shadow_runs}
+
+
 def main() -> None:
     args = parse_args()
     suite, cases = load_cases(args.suite)
@@ -528,6 +723,11 @@ def main() -> None:
     markdown_path = json_path.with_suffix(".md")
     json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     markdown_path.write_text(markdown_report(payload), encoding="utf-8")
+    if not args.keep_qa_data:
+        cleanup = cleanup_qa_data(results, settings.database_url)
+        payload["cleanup"] = cleanup
+        json_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"cleanup={json.dumps(cleanup, ensure_ascii=False)}", flush=True)
     print(json.dumps(payload["summary"], ensure_ascii=False, indent=2), flush=True)
     print(f"json_report={json_path}", flush=True)
     print(f"markdown_report={markdown_path}", flush=True)

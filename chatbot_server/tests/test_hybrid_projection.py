@@ -32,6 +32,16 @@ def test_hybrid_migration_fixes_embedding_contract_and_atomic_activation() -> No
     assert migration.index("set status = 'retired'") < migration.index("set status = 'active'")
 
 
+def test_v2_migration_adds_guidance_facets_and_curated_overlay() -> None:
+    migration = (Path(__file__).resolve().parents[1] / "migrations" / "003_supabase_v2_pipeline.sql").read_text(encoding="utf-8")
+
+    assert "patient_guidance" in migration
+    assert "create table if not exists retrieval_unit_facets" in migration
+    assert "create table if not exists curated_answer_units" in migration
+    assert "embedding extensions.vector(1536) not null" in migration
+    assert "target_status not in ('shadow', 'retired')" in migration
+
+
 def test_projection_is_deterministic_and_keeps_sources_typed() -> None:
     first = fixture_bundle()
     second = fixture_bundle()
@@ -46,12 +56,12 @@ def test_projection_is_deterministic_and_keeps_sources_typed() -> None:
     assert first_report["statistics"]["documents"] == 3
     assert first_report["statistics"]["unit_types"] == {
         "curated_answer": 1,
-        "operation_fact": 2,
+        "patient_guidance": 2,
         "research_claim": 1,
     }
     assert {unit.unit_type for unit in first.units if unit.active} == {
         "curated_answer",
-        "operation_fact",
+        "patient_guidance",
         "research_claim",
     }
     assert all(unit.answer_mode != "exclude" for unit in first.units)
@@ -60,7 +70,7 @@ def test_projection_is_deterministic_and_keeps_sources_typed() -> None:
 
 def test_operation_projection_uses_parent_child_units_and_stable_topics() -> None:
     bundle = fixture_bundle()
-    operation_units = [unit for unit in bundle.units if unit.unit_type == "operation_fact"]
+    operation_units = [unit for unit in bundle.units if unit.unit_type == "patient_guidance"]
     parent = next(unit for unit in operation_units if not unit.active)
     children = [unit for unit in operation_units if unit.active]
 
@@ -89,10 +99,89 @@ def test_embedding_projection_embeds_only_active_patient_units() -> None:
 
     assert report["integrity"]["ok"] is True
     assert report["statistics"]["units_embedded"] == report["statistics"]["units_active"]
+    assert report["statistics"]["facet_links"] == len(set(embedded.facets))
     assert all(
         (unit.embedding is not None) == (unit.active and unit.patient_answer_allowed)
         for unit in embedded.units
     )
+
+
+def test_claim_projection_infers_named_intervention_from_claim_text() -> None:
+    conn = fixture_sqlite()
+    row = conn.execute("select id from medical_papers limit 1").fetchone()
+    insert_claim(
+        conn,
+        int(row[0]),
+        "봉침 치료가 파킨슨병의 운동 증상 개선과 관련되었습니다.",
+        "supportive",
+        "claim-bee-venom",
+        intervention_concept_id="acupuncture",
+    )
+    conn.commit()
+    bundle = new_bundle("hybrid-bee-venom-test")
+
+    project_sqlite_claims(bundle, conn, batch_id="claim-batch-1", concepts=load_medical_concepts())
+
+    unit = next(item for item in bundle.units if item.external_key.endswith("claim-bee-venom"))
+    unit_concepts = {
+        link.concept_id
+        for link in bundle.concepts
+        if link.unit_id == unit.id and link.role == "intervention"
+    }
+    assert "acupuncture" in unit_concepts
+    assert "bee_venom_acupuncture" in unit_concepts
+    assert "bee_venom_acupuncture" in unit.metadata["intervention_concept_ids"]
+
+
+def test_claim_projection_does_not_treat_motor_function_as_exercise_intervention() -> None:
+    conn = fixture_sqlite()
+    row = conn.execute("select id from medical_papers limit 1").fetchone()
+    insert_claim(
+        conn,
+        int(row[0]),
+        "침 치료 후 파킨슨병 환자의 운동 기능이 개선되었습니다.",
+        "supportive",
+        "claim-acupuncture-motor-function",
+        intervention_concept_id="acupuncture",
+    )
+    conn.commit()
+    bundle = new_bundle("hybrid-motor-function-test")
+
+    project_sqlite_claims(bundle, conn, batch_id="claim-batch-1", concepts=load_medical_concepts())
+
+    unit = next(item for item in bundle.units if item.external_key.endswith("claim-acupuncture-motor-function"))
+    interventions = {
+        link.concept_id
+        for link in bundle.concepts
+        if link.unit_id == unit.id and link.role == "intervention"
+    }
+    assert "acupuncture" in interventions
+    assert "exercise_therapy" not in interventions
+
+
+def test_claim_projection_infers_specific_electroacupuncture_intervention() -> None:
+    conn = fixture_sqlite()
+    row = conn.execute("select id from medical_papers limit 1").fetchone()
+    insert_claim(
+        conn,
+        int(row[0]),
+        "전침 치료가 파킨슨병의 운동 증상 개선과 관련되었습니다.",
+        "supportive",
+        "claim-electroacupuncture",
+        intervention_concept_id="acupuncture",
+    )
+    conn.commit()
+    bundle = new_bundle("hybrid-electroacupuncture-test")
+
+    project_sqlite_claims(bundle, conn, batch_id="claim-batch-1", concepts=load_medical_concepts())
+
+    unit = next(item for item in bundle.units if item.external_key.endswith("claim-electroacupuncture"))
+    interventions = {
+        link.concept_id
+        for link in bundle.concepts
+        if link.unit_id == unit.id and link.role == "intervention"
+    }
+    assert "electroacupuncture" in interventions
 
 
 class FakeEmbeddingProvider:
@@ -120,6 +209,7 @@ def fixture_bundle(*, curated_answer: str = "현재 모범답안입니다."):
                 "question_id": "22222222-2222-2222-2222-222222222222",
                 "generalized_question": "파킨슨 환자는 어떤 운동을 하나요?",
                 "generalized_answer": curated_answer,
+                "alternative_questions": ["운동 뭐가 좋아요?"],
                 "approved_by": "33333333-3333-3333-3333-333333333333",
                 "approved_at": "2026-07-23T00:00:00+00:00",
                 "original_question": "운동은요?",
@@ -155,7 +245,15 @@ def fixture_sqlite() -> sqlite3.Connection:
     return conn
 
 
-def insert_claim(conn: sqlite3.Connection, paper_id: int, text: str, answer_mode: str, source_row_id: str) -> None:
+def insert_claim(
+    conn: sqlite3.Connection,
+    paper_id: int,
+    text: str,
+    answer_mode: str,
+    source_row_id: str,
+    *,
+    intervention_concept_id: str = "exercise_therapy",
+) -> None:
     now = datetime.now(UTC).isoformat()
     conn.execute(
         """
@@ -163,20 +261,21 @@ def insert_claim(conn: sqlite3.Connection, paper_id: int, text: str, answer_mode
             paper_id, claim_type, claim_text, condition_concept_id, intervention_concept_id,
             answer_mode, source_table, source_row_id, generated_by, patient_answer_allowed,
             confidence, metadata_json, claim_hash, batch_id, created_at, updated_at
-        ) VALUES (?, 'clinical_effect', ?, 'parkinson_disease', 'exercise_therapy', ?,
+        ) VALUES (?, 'clinical_effect', ?, 'parkinson_disease', ?, ?,
                   'SCI_Paper', ?, 'rule', ?, 1.0, ?, ?, 'claim-batch-1', ?, ?)
         """,
         (
             paper_id,
             text,
+            intervention_concept_id,
             answer_mode,
             source_row_id,
             0 if answer_mode == "exclude" else 1,
             json.dumps(
                 {
                     "condition_concept_ids": ["parkinson_disease"],
-                    "intervention_concept_ids": ["exercise_therapy"],
-                    "original_intervention": "운동",
+                    "intervention_concept_ids": [intervention_concept_id],
+                    "original_intervention": "봉침" if "봉침" in text else "운동",
                 },
                 ensure_ascii=False,
             ),

@@ -69,24 +69,37 @@ def health():
         except Exception as exc:
             db_error = str(exc)
 
-    kb_ok = False
-    kb_error = None
-    try:
-        with open_kb_connection(settings.kb_path) as conn:
-            conn.execute("select 1").fetchone()
-            kb_ok = True
-    except Exception as exc:
-        kb_error = str(exc)
+    if settings.chat_pipeline_mode == "supabase_v2":
+        kb_ok = True
+        kb_error = None
+    else:
+        kb_ok = False
+        kb_error = None
+        try:
+            with open_kb_connection(settings.kb_path) as conn:
+                conn.execute("select 1").fetchone()
+                kb_ok = True
+        except Exception as exc:
+            kb_error = str(exc)
 
-    hybrid_enabled = settings.hybrid_retrieval_enabled or settings.hybrid_retrieval_shadow_enabled
+    hybrid_enabled = (
+        settings.chat_pipeline_mode == "supabase_v2"
+        or settings.hybrid_retrieval_enabled
+        or settings.hybrid_retrieval_shadow_enabled
+    )
     hybrid_health = {"ok": True, "enabled": False}
     if hybrid_enabled:
-        expected_status = "active" if settings.hybrid_retrieval_enabled else "shadow"
+        if settings.chat_pipeline_mode == "supabase_v2":
+            build_key = settings.retrieval_build_key
+            expected_status = settings.retrieval_build_status
+        else:
+            build_key = settings.hybrid_retrieval_build_key
+            expected_status = "active" if settings.hybrid_retrieval_enabled else "shadow"
         if repository is None:
             hybrid_health = {
                 "ok": False,
                 "enabled": True,
-                "buildKey": settings.hybrid_retrieval_build_key,
+                "buildKey": build_key,
                 "expectedStatus": expected_status,
                 "error": "DATABASE_URL is not configured",
             }
@@ -94,16 +107,26 @@ def health():
             hybrid_health = {
                 "enabled": True,
                 **repository.hybrid.build_health(
-                    settings.hybrid_retrieval_build_key,
+                    build_key,
                     expected_status=expected_status,
                 ),
             }
 
+    overlay_count = repository.hybrid.curated_overlay_count() if repository is not None else 0
+
     return {
         "ok": db_ok and kb_ok and bool(hybrid_health["ok"]),
+        "pipelineVersion": settings.chat_pipeline_mode,
         "database": {"ok": db_ok, "error": db_error},
-        "kb": {"ok": kb_ok, "path": str(settings.kb_path), "error": kb_error},
+        "kb": {
+            "ok": kb_ok,
+            "runtimeEnabled": settings.chat_pipeline_mode != "supabase_v2",
+            "path": str(settings.kb_path) if settings.chat_pipeline_mode != "supabase_v2" else None,
+            "error": kb_error,
+        },
+        "retrieval": hybrid_health,
         "hybridRetrieval": hybrid_health,
+        "curatedOverlayCount": overlay_count,
     }
 
 

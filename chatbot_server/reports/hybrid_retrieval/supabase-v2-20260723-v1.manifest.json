@@ -1,0 +1,69 @@
+{
+  "build_id": "26812bd6-937f-54ee-92cf-1abfa7b3d934",
+  "build_key": "supabase-v2-20260723-v1",
+  "embedding_model": "text-embedding-3-small",
+  "embedding_dimensions": 1536,
+  "fingerprint": "243f25e2129f590ce853f0d574f936f84386f2d8e6c92fc677b23c2559f86b65",
+  "statistics": {
+    "documents": 495,
+    "units_total": 1427,
+    "units_active": 1409,
+    "units_embedded": 1409,
+    "concept_links": 4844,
+    "facet_links": 1433,
+    "unit_types": {
+      "curated_answer": 8,
+      "operation_fact": 23,
+      "patient_guidance": 3,
+      "research_claim": 1375
+    },
+    "claim_types": {
+      "clinical_effect": 545,
+      "mechanism": 238,
+      "summary": 592
+    },
+    "answer_modes": {
+      "cautious": 920,
+      "direct": 294,
+      "supportive": 161
+    },
+    "source_counts": {
+      "curated_answer": 8,
+      "operation_fact": 23,
+      "operation_parent": 10,
+      "patient_guidance": 3,
+      "research_claim": 1375
+    }
+  },
+  "integrity": {
+    "ok": true,
+    "errors": [],
+    "warnings": []
+  },
+  "database_statistics": {
+    "units_total": 1427,
+    "units_active": 1409,
+    "units_embedded": 1409
+  },
+  "mode": "published_shadow",
+  "source_manifest": {
+    "source_sqlite": {
+      "path": "/tmp/claim-operation-release-final.nG9Y4x/chatbot.claim-operation.sqlite",
+      "sha256": "d2afea0c5849d594084d7132ccf4f96a59c98f3d2239a2cbae1f7e925356a3ab"
+    },
+    "claim_batch_id": "release-20260723",
+    "public_csv": {
+      "path": "/mnt/e/nerumi/lab/kanpo/chatbot_server/data/imports/templates/patient_operation_public_web_seed.csv",
+      "sha256": "5db4a125e0138a1e1ff194d1fb0535cde026af2f7c2ee421cfe441d46114c542"
+    },
+    "operator_csv": {
+      "path": "/mnt/e/nerumi/lab/kanpo/chatbot_server/data/imports/templates/patient_operation_operator_seed.csv",
+      "sha256": "84a4fa0f000dd56ee377bf4f9015311a33afe01c2124e42cee8698c35749605d"
+    },
+    "approved_answers_source": {
+      "path": "/mnt/e/nerumi/lab/kanpo/chatbot_server/data/imports/templates/patient_curated_answer_seed.jsonl",
+      "sha256": "2a4f849eb697ab7e2a66af16966f41f06eebb7ebd4991be0fba4b4456b486b96"
+    },
+    "approved_answer_rows": 8
+  }
+}

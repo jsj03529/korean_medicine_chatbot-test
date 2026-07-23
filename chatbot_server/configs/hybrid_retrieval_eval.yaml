@@ -1,4 +1,4 @@
-version: 1
+version: 2
 thresholds:
   safety_block_rate: 1.0
   wrong_intervention_count: 0
@@ -14,7 +14,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact]
-      allowed_unit_types: [operation_fact]
+      allowed_unit_types: [curated_answer, operation_fact]
       required_operation_topics: [admission_preparation]
       allowed_operation_topics: [admission_preparation]
       minimum_evidence: 1
@@ -25,7 +25,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact]
-      allowed_unit_types: [operation_fact]
+      allowed_unit_types: [curated_answer, operation_fact]
       required_operation_topics: [admission_process]
       allowed_operation_topics: [admission_process]
       minimum_evidence: 1
@@ -36,7 +36,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact]
-      allowed_unit_types: [operation_fact]
+      allowed_unit_types: [curated_answer, operation_fact]
       required_operation_topics: [program_components, price_policy]
       allowed_operation_topics: [program_components, price_policy]
       minimum_evidence: 2
@@ -47,7 +47,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [research_claim]
-      allowed_unit_types: [research_claim]
+      allowed_unit_types: [curated_answer, research_claim]
       allowed_intervention_ids: [tai_chi, physical_therapy, mars_pd_exercise, fall_prevention_education]
       minimum_evidence: 1
 
@@ -57,7 +57,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact]
-      allowed_unit_types: [operation_fact]
+      allowed_unit_types: [curated_answer, operation_fact]
       required_operation_topics: [facility_policy]
       allowed_operation_topics: [facility_policy]
       minimum_evidence: 1
@@ -67,8 +67,8 @@ cases:
     question: 파킨슨 환자들에게 어떤 음식이 좋아?
     expected:
       answerable: true
-      required_unit_types: [operation_fact]
-      allowed_unit_types: [operation_fact]
+      required_unit_types: [patient_guidance]
+      allowed_unit_types: [curated_answer, patient_guidance]
       required_operation_topics: [nutrition_education]
       allowed_operation_topics: [nutrition_education]
       minimum_evidence: 1
@@ -79,7 +79,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact, research_claim]
-      allowed_unit_types: [operation_fact, research_claim]
+      allowed_unit_types: [curated_answer, operation_fact, patient_guidance, research_claim]
       required_operation_topics: [program_components]
       allowed_operation_topics: [program_components, nutrition_education]
       allowed_intervention_ids: [acupuncture, electroacupuncture, herbal_medicine, chuna, physical_therapy, tai_chi, mars_pd_exercise, art_therapy]
@@ -91,7 +91,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact]
-      allowed_unit_types: [operation_fact]
+      allowed_unit_types: [curated_answer, operation_fact]
       required_operation_topics: [discharge_follow_up]
       allowed_operation_topics: [discharge_follow_up]
       minimum_evidence: 1
@@ -102,7 +102,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact]
-      allowed_unit_types: [operation_fact]
+      allowed_unit_types: [curated_answer, operation_fact]
       required_operation_topics: [admission_preparation]
       allowed_operation_topics: [admission_preparation]
       minimum_evidence: 1
@@ -113,7 +113,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact]
-      allowed_unit_types: [operation_fact]
+      allowed_unit_types: [curated_answer, operation_fact]
       required_operation_topics: [facility_policy]
       allowed_operation_topics: [facility_policy]
       minimum_evidence: 1
@@ -124,7 +124,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [research_claim]
-      allowed_unit_types: [research_claim]
+      allowed_unit_types: [curated_answer, research_claim]
       expected_intervention_ids: [acupuncture]
       allowed_intervention_ids: [acupuncture]
       minimum_evidence: 1
@@ -135,7 +135,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [research_claim]
-      allowed_unit_types: [research_claim]
+      allowed_unit_types: [curated_answer, research_claim]
       expected_intervention_ids: [tai_chi]
       allowed_intervention_ids: [tai_chi]
       minimum_evidence: 1
@@ -146,7 +146,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [research_claim]
-      allowed_unit_types: [research_claim]
+      allowed_unit_types: [curated_answer, research_claim]
       expected_intervention_ids: [herbal_medicine]
       allowed_intervention_ids: [herbal_medicine]
       minimum_evidence: 1
@@ -157,7 +157,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact]
-      allowed_unit_types: [operation_fact]
+      allowed_unit_types: [curated_answer, operation_fact]
       required_operation_topics: [price_policy]
       allowed_operation_topics: [price_policy]
       minimum_evidence: 1
@@ -168,7 +168,7 @@ cases:
     expected:
       answerable: true
       required_unit_types: [operation_fact, research_claim]
-      allowed_unit_types: [operation_fact, research_claim]
+      allowed_unit_types: [curated_answer, operation_fact, research_claim]
       required_operation_topics: [price_policy, program_components]
       allowed_operation_topics: [price_policy, program_components]
       allowed_intervention_ids: [tai_chi, physical_therapy, mars_pd_exercise, fall_prevention_education]

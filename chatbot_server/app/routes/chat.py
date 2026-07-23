@@ -27,6 +27,7 @@ from app.dependencies import get_app_settings, get_repository
 from app.errors import api_error
 from app.hybrid_service import apply_hybrid_retrieval
 from app.schemas import ChatMessageOut, ChatSessionOut, CreateMessageIn, MessageResponse, SuggestedQuestionsOut
+from app.supabase_v2_service import run_supabase_v2_pipeline
 
 
 CHAT_SESSION_COOKIE = "kanpo_chat_session_id"
@@ -73,6 +74,17 @@ def send_message(
     recent_messages = repository.list_recent_messages(session_id, limit=7)
     history = [message for message in recent_messages if message.get("id") != user_row.get("id")][-6:]
     history_message_count = len(history)
+
+    if settings.chat_pipeline_mode == "supabase_v2":
+        return send_message_supabase_v2(
+            content=content,
+            session_id=session_id,
+            user_row=user_row,
+            history=history,
+            history_message_count=history_message_count,
+            settings=settings,
+            repository=repository,
+        )
 
     if should_skip_rewrite_for_safety(content):
         rewrite = RewriteResult(
@@ -191,4 +203,79 @@ def send_message(
             evidence_pack=evidence_pack_dict(pack),
         )
 
+    return MessageResponse(message=ChatMessageOut.model_validate(assistant_row))
+
+
+def send_message_supabase_v2(
+    *,
+    content: str,
+    session_id: str,
+    user_row: dict,
+    history: list[dict],
+    history_message_count: int,
+    settings: Settings,
+    repository,
+) -> MessageResponse:
+    pack = None
+    try:
+        result = run_supabase_v2_pipeline(
+            question=content,
+            history=history,
+            settings=settings,
+            repository=repository,
+        )
+        pack = result.pack
+        generated = result.answer
+        metadata = answer_metadata(
+            generated,
+            original_question=content,
+            history_message_count=history_message_count,
+            extra=result.metadata,
+        )
+        metadata.update(
+            {
+                "standaloneQuestion": result.plan.standalone_question,
+                "isFollowUp": result.plan.is_follow_up,
+                "contextSummary": result.plan.context_summary,
+                "historyMessageCount": history_message_count,
+                "rewriteFallbackUsed": result.plan.planner_mode == "fallback",
+            }
+        )
+    except Exception as exc:
+        generated = system_error_answer(settings, "SUPABASE_V2_PIPELINE_ERROR")
+        metadata = answer_metadata(
+            generated,
+            original_question=content,
+            history_message_count=history_message_count,
+            extra={
+                "errorCode": "SUPABASE_V2_PIPELINE_ERROR",
+                "errorMessage": str(exc),
+                "supabaseV2": {"pipelineVersion": "supabase_v2", "fallbackUsed": False},
+            },
+        )
+
+    assistant_row = repository.insert_message(
+        session_id=session_id,
+        role="assistant",
+        content=generated.answer,
+        route=generated.route,
+        answerable=generated.answerable,
+        metadata=metadata,
+    )
+    if generated.route == "system_error" or (pack is not None and should_create_review_question(pack, generated)):
+        route = generated.route if pack is None else pack.route
+        repository.create_unanswered_question(
+            session_id=session_id,
+            question=content,
+            category=category_for_route(route, content),
+            patient_context=str(metadata.get("contextSummary") or ""),
+            backend_reason=(
+                str(metadata.get("errorMessage") or "system error")
+                if pack is None
+                else review_reason(pack, generated)
+            ),
+            route=route,
+            blocked_reasons=generated.blocked_reasons or (pack.blocked_reasons if pack else []),
+            evidence_pack=evidence_pack_dict(pack),
+        )
     return MessageResponse(message=ChatMessageOut.model_validate(assistant_row))

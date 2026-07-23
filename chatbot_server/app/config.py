@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     hybrid_retrieval_build_key: str = Field(default="", alias="HYBRID_RETRIEVAL_BUILD_KEY")
     hybrid_rerank_enabled: bool = Field(default=True, alias="HYBRID_RERANK_ENABLED")
     hybrid_shadow_store_question_text: bool = Field(default=False, alias="HYBRID_SHADOW_STORE_QUESTION_TEXT")
+    chat_pipeline_mode: str = Field(default="legacy", alias="CHAT_PIPELINE_MODE")
+    retrieval_build_key: str = Field(default="", alias="RETRIEVAL_BUILD_KEY")
+    retrieval_build_status: str = Field(default="active", alias="RETRIEVAL_BUILD_STATUS")
 
     openai_api_key: str = Field(default="", alias="OPENAI_API_KEY")
     openai_model: str = Field(default="gpt-5.4-mini", alias="OPENAI_MODEL")
@@ -50,6 +53,12 @@ class Settings(BaseSettings):
             raise ValueError("HYBRID_RETRIEVAL_BUILD_KEY is required when hybrid retrieval is enabled")
         if self.embedding_model != "text-embedding-3-small" or self.embedding_dimensions != 1536:
             raise ValueError("Hybrid retrieval v1 requires text-embedding-3-small with 1536 dimensions")
+        if self.chat_pipeline_mode not in {"legacy", "supabase_v2"}:
+            raise ValueError("CHAT_PIPELINE_MODE must be legacy or supabase_v2")
+        if self.retrieval_build_status not in {"shadow", "active"}:
+            raise ValueError("RETRIEVAL_BUILD_STATUS must be shadow or active")
+        if self.chat_pipeline_mode == "supabase_v2" and not self.retrieval_build_key.strip():
+            raise ValueError("RETRIEVAL_BUILD_KEY is required when CHAT_PIPELINE_MODE=supabase_v2")
         return self
 
     @property

@@ -12,15 +12,14 @@ import {
   Search
 } from "lucide-react";
 import Link from "next/link";
-import { ChangeEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { HospitalBrand } from "@/components/HospitalBrand";
 import { CHATBOT_NAME } from "@/lib/branding";
 import {
   getQuestionCategories,
   getReviewStatuses,
   getUnansweredQuestions,
-  saveExpertAnswer,
-  updateReviewStatus
+  publishAnswer
 } from "@/services/admin-service";
 import type {
   QuestionCategory,
@@ -52,6 +51,10 @@ export function AdminDashboard() {
   const [status, setStatus] = useState<ReviewStatus | "all">("all");
   const [query, setQuery] = useState("");
   const [draftAnswer, setDraftAnswer] = useState("");
+  const [generalizedQuestion, setGeneralizedQuestion] = useState("");
+  const [alternativeQuestions, setAlternativeQuestions] = useState("");
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [publishError, setPublishError] = useState("");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [loadError, setLoadError] = useState("");
 
@@ -61,6 +64,7 @@ export function AdminDashboard() {
         setQuestions(nextQuestions);
         setSelectedId(nextQuestions[0]?.id ?? "");
         setDraftAnswer(nextQuestions[0]?.expertAnswer ?? "");
+        setGeneralizedQuestion(nextQuestions[0]?.question ?? "");
         setLoadError("");
       })
       .catch((error) => {
@@ -89,6 +93,9 @@ export function AdminDashboard() {
   const handleSelectQuestion = (question: UnansweredQuestion) => {
     setSelectedId(question.id);
     setDraftAnswer(question.expertAnswer ?? "");
+    setGeneralizedQuestion(question.question);
+    setAlternativeQuestions("");
+    setPublishError("");
   };
 
   const patchQuestion = (nextQuestion: UnansweredQuestion) => {
@@ -97,28 +104,27 @@ export function AdminDashboard() {
     );
   };
 
-  const handleSaveAnswer = () => {
+  const handlePublishAnswer = async () => {
     if (!selectedQuestion) {
       return;
     }
 
-    void saveExpertAnswer(selectedQuestion, draftAnswer).then((nextQuestion) => {
+    setIsPublishing(true);
+    setPublishError("");
+    try {
+      const nextQuestion = await publishAnswer(
+        selectedQuestion,
+        generalizedQuestion,
+        draftAnswer,
+        alternativeQuestions.split("\n").map((item) => item.trim()).filter(Boolean)
+      );
       patchQuestion(nextQuestion);
       setSelectedId(nextQuestion.id);
-    });
-  };
-
-  const handleStatusChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    if (!selectedQuestion) {
-      return;
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : "답변을 게시하지 못했습니다.");
+    } finally {
+      setIsPublishing(false);
     }
-
-    void updateReviewStatus(selectedQuestion, event.target.value as ReviewStatus).then(
-      (nextQuestion) => {
-        patchQuestion(nextQuestion);
-        setSelectedId(nextQuestion.id);
-      }
-    );
   };
 
   return (
@@ -229,7 +235,7 @@ export function AdminDashboard() {
               <h1 className="text-xl font-bold text-clinical-ink">미답변 질문 관리</h1>
             </div>
             <div className="hidden rounded-lg border border-clinical-line bg-clinical-wash px-3 py-2 text-xs font-medium text-clinical-muted md:block">
-              백엔드 검토 대상
+              검토 대상 질문
             </div>
           </header>
 
@@ -338,7 +344,7 @@ export function AdminDashboard() {
                       {selectedQuestion.backendReason}
                     </p>
                     <p className="mt-4 text-xs leading-5 text-clinical-muted">
-                      미답변 판정은 프론트엔드가 수행하지 않습니다. 이 화면은 백엔드에서 전달한 검토 대상만 표시하는 mock입니다.
+                      챗봇이 충분히 답하지 못한 이유와 당시 검색 결과를 바탕으로 등록된 질문입니다.
                     </p>
                   </section>
 
@@ -354,36 +360,47 @@ export function AdminDashboard() {
                 </div>
 
                 <section className="mt-5 rounded-xl border border-clinical-line bg-white p-5">
-                  <div className="flex items-center justify-between gap-4 max-[760px]:items-start">
+                  <div className="flex items-start justify-between gap-4">
                     <div>
-                      <h3 className="text-sm font-bold text-clinical-ink">전문가 답변 작성</h3>
+                      <h3 className="text-sm font-bold text-clinical-ink">모범답안 게시</h3>
                       <p className="mt-1 text-xs leading-5 text-clinical-muted">
-                        승인 후 지식 기반 반영은 백엔드에서 처리합니다.
+                        저장이 완료되면 다음 질문부터 바로 검색에 사용됩니다.
                       </p>
                     </div>
-                    <select
-                      className="focus-ring rounded-lg border border-clinical-line bg-white px-3 py-2 text-sm text-clinical-ink"
-                      value={selectedQuestion.status}
-                      onChange={handleStatusChange}
-                      aria-label="검토 상태 변경"
-                    >
-                      {getReviewStatuses()
-                        .filter((item) => item !== "all")
-                        .map((item) => (
-                          <option key={item} value={item}>
-                            {statusLabels[item]}
-                          </option>
-                        ))}
-                    </select>
+                    <StatusBadge status={selectedQuestion.status} />
                   </div>
+
+                  <label className="mt-4 block text-xs font-semibold text-clinical-muted">
+                    일반화한 질문
+                    <input
+                      className="focus-ring mt-2 w-full rounded-lg border border-clinical-line bg-[#fbfcfc] px-4 py-3 text-sm text-clinical-ink"
+                      value={generalizedQuestion}
+                      onChange={(event) => setGeneralizedQuestion(event.target.value)}
+                      placeholder="여러 사용자에게 적용할 수 있는 질문"
+                    />
+                  </label>
+
+                  <label className="mt-4 block text-xs font-semibold text-clinical-muted">
+                    유사 질문
+                    <textarea
+                      className="focus-ring mt-2 min-h-24 w-full resize-y rounded-lg border border-clinical-line bg-[#fbfcfc] px-4 py-3 text-sm leading-6 text-clinical-ink"
+                      value={alternativeQuestions}
+                      onChange={(event) => setAlternativeQuestions(event.target.value)}
+                      placeholder="한 줄에 하나씩 입력"
+                    />
+                  </label>
 
                   <textarea
                     className="focus-ring mt-4 min-h-48 w-full resize-y rounded-xl border border-clinical-line bg-[#fbfcfc] p-4 text-sm leading-6 text-clinical-ink placeholder:text-clinical-muted"
                     value={draftAnswer}
                     onChange={(event) => setDraftAnswer(event.target.value)}
-                    placeholder="전문가 답변 mock을 입력하세요"
+                    placeholder="환자에게 바로 보여줄 답변을 입력하세요"
                     aria-label="전문가 답변"
                   />
+
+                  {publishError ? (
+                    <p className="mt-3 text-sm text-rose-700">{publishError}</p>
+                  ) : null}
 
                   <div className="mt-4 flex items-center justify-between gap-4">
                     <p className="text-xs text-clinical-muted">
@@ -397,10 +414,11 @@ export function AdminDashboard() {
                     <button
                       className="focus-ring inline-flex items-center gap-2 rounded-lg bg-clinical-teal px-4 py-2.5 text-sm font-semibold text-white shadow-lift transition hover:bg-clinical-tealDark"
                       type="button"
-                      onClick={handleSaveAnswer}
+                      onClick={() => void handlePublishAnswer()}
+                      disabled={!generalizedQuestion.trim() || !draftAnswer.trim() || isPublishing}
                     >
                       <Save size={17} aria-hidden />
-                      답변 저장
+                      {isPublishing ? "게시 중" : "답변 저장 후 사용 시작"}
                     </button>
                   </div>
                 </section>

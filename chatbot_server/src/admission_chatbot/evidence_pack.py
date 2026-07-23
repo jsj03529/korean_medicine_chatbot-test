@@ -65,6 +65,9 @@ class EvidencePack:
     blocked_reasons: list[str]
     original_question: str | None = None
     conversation_context: dict[str, Any] = field(default_factory=dict)
+    coverage_status: str = "none"
+    answered_facets: list[str] = field(default_factory=list)
+    missing_facets: list[str] = field(default_factory=list)
 
 
 def build_evidence_pack(

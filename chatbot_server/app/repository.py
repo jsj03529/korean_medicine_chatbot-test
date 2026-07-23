@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from app.hybrid_repository import SupabaseHybridRepository
+from admission_chatbot.hybrid_retrieval import vector_literal
 
 
 class SupabaseRepository:
@@ -254,6 +255,121 @@ class SupabaseRepository:
                         """,
                         (question_id, row["question"], row["expert_answer"], actor_id),
                     )
+                cur.execute(
+                    """
+                    update curated_answer_units cau
+                    set active = %s, updated_at = now()
+                    from approved_answers aa
+                    where aa.id = cau.approved_answer_id and aa.question_id = %s::uuid
+                    """,
+                    (status == "approved", question_id),
+                )
+            conn.commit()
+            return row
+
+    def publish_curated_answer(
+        self,
+        *,
+        question_id: str,
+        generalized_question: str,
+        answer: str,
+        alternative_questions: list[str],
+        actor_id: str,
+        embedding: list[float],
+        concept_links: list[tuple[str, str]],
+    ) -> dict[str, Any] | None:
+        alternatives_json = json.dumps(alternative_questions, ensure_ascii=False)
+        retrieval_text = "\n".join([generalized_question, *alternative_questions, answer])
+        with self._connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    select status from unanswered_questions
+                    where id = %s::uuid
+                    for update
+                    """,
+                    (question_id,),
+                )
+                before = cur.fetchone()
+                if before is None:
+                    conn.rollback()
+                    return None
+                cur.execute(
+                    """
+                    insert into approved_answers (
+                        question_id, generalized_question, generalized_answer,
+                        alternative_questions, approved_by
+                    ) values (%s::uuid, %s, %s, %s::jsonb, %s::uuid)
+                    on conflict (question_id) do update set
+                        generalized_question = excluded.generalized_question,
+                        generalized_answer = excluded.generalized_answer,
+                        alternative_questions = excluded.alternative_questions,
+                        approved_by = excluded.approved_by,
+                        approved_at = now()
+                    returning id::text
+                    """,
+                    (question_id, generalized_question, answer, alternatives_json, actor_id),
+                )
+                approved_answer_id = cur.fetchone()["id"]
+                cur.execute(
+                    """
+                    insert into curated_answer_units (
+                        approved_answer_id, question_pattern, alternative_questions,
+                        retrieval_text, answer_text, metadata, active, embedding
+                    ) values (
+                        %s::uuid, %s, %s::jsonb, %s, %s, %s::jsonb, true, %s::extensions.vector
+                    )
+                    on conflict (approved_answer_id) do update set
+                        question_pattern = excluded.question_pattern,
+                        alternative_questions = excluded.alternative_questions,
+                        retrieval_text = excluded.retrieval_text,
+                        answer_text = excluded.answer_text,
+                        metadata = excluded.metadata,
+                        active = true,
+                        embedding = excluded.embedding,
+                        updated_at = now()
+                    returning id::text
+                    """,
+                    (
+                        approved_answer_id,
+                        generalized_question,
+                        alternatives_json,
+                        retrieval_text,
+                        answer,
+                        json.dumps({"question_id": question_id, "published_by": actor_id}, ensure_ascii=False),
+                        vector_literal(embedding),
+                    ),
+                )
+                unit_id = cur.fetchone()["id"]
+                cur.execute("delete from curated_answer_unit_concepts where unit_id = %s::uuid", (unit_id,))
+                for concept_id, role in concept_links:
+                    cur.execute(
+                        """
+                        insert into curated_answer_unit_concepts (unit_id, concept_id, role)
+                        values (%s::uuid, %s, %s)
+                        on conflict do nothing
+                        """,
+                        (unit_id, concept_id, role),
+                    )
+                cur.execute(
+                    """
+                    update unanswered_questions
+                    set expert_answer = %s, status = 'approved', updated_at = now()
+                    where id = %s::uuid
+                    returning id::text, session_id::text, question, category, status,
+                              created_at::text, patient_context, backend_reason,
+                              expert_answer, updated_at::text
+                    """,
+                    (answer, question_id),
+                )
+                row = cur.fetchone()
+                cur.execute(
+                    """
+                    insert into review_events (question_id, from_status, to_status, actor_id, note)
+                    values (%s::uuid, %s, 'approved', %s::uuid, 'published_to_curated_overlay')
+                    """,
+                    (question_id, before["status"], actor_id),
+                )
             conn.commit()
             return row
 
@@ -279,6 +395,7 @@ class InMemoryRepository:
         self.messages: list[dict[str, Any]] = []
         self.questions: dict[str, dict[str, Any]] = {}
         self.active_admin_ids: set[str] = set()
+        self.curated_answers: dict[str, dict[str, Any]] = {}
         self.hybrid = None
 
     def create_session(self, session_id: str | None = None) -> dict[str, Any]:
@@ -367,6 +484,21 @@ class InMemoryRepository:
             return None
         row["status"] = status
         row["updated_at"] = datetime.now(UTC).isoformat()
+        if question_id in self.curated_answers:
+            self.curated_answers[question_id]["active"] = status == "approved"
+        return row
+
+    def publish_curated_answer(self, **kwargs: Any) -> dict[str, Any] | None:
+        from datetime import UTC, datetime
+
+        question_id = kwargs["question_id"]
+        row = self.questions.get(question_id)
+        if row is None:
+            return None
+        row["expert_answer"] = kwargs["answer"]
+        row["status"] = "approved"
+        row["updated_at"] = datetime.now(UTC).isoformat()
+        self.curated_answers[question_id] = {**kwargs, "active": True}
         return row
 
     def find_active_admin(self, user_id: str) -> dict[str, Any] | None:

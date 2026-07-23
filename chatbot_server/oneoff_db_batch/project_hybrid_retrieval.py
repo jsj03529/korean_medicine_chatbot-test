@@ -138,7 +138,12 @@ def main() -> None:
             write_manifest(args.manifest, complete_manifest(args, report, approved_answers))
             raise RuntimeError(f"Embedded projection integrity failed: {report['integrity']['errors']}")
         source_manifest = build_source_manifest(args, approved_answers)
-        with connect(database_url, row_factory=dict_row, connect_timeout=20) as pg_conn:
+        with connect(
+            database_url,
+            row_factory=dict_row,
+            connect_timeout=20,
+            prepare_threshold=None,
+        ) as pg_conn:
             database_statistics = publish_shadow_build(pg_conn, bundle, report, source_manifest)
         report["database_statistics"] = database_statistics
 
@@ -156,12 +161,18 @@ def load_approved_answers(path: Path | None, database_url: str, *, dry_run: bool
         ]
     if dry_run:
         return []
-    with connect(database_url, row_factory=dict_row, connect_timeout=20) as conn:
+    with connect(
+        database_url,
+        row_factory=dict_row,
+        connect_timeout=20,
+        prepare_threshold=None,
+    ) as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
                 SELECT aa.id::text, aa.question_id::text, aa.generalized_question,
-                       aa.generalized_answer, aa.approved_by::text, aa.approved_at::text,
+                       aa.generalized_answer, aa.alternative_questions,
+                       aa.approved_by::text, aa.approved_at::text,
                        uq.question AS original_question, uq.category
                 FROM approved_answers aa
                 JOIN unanswered_questions uq ON uq.id = aa.question_id
@@ -260,6 +271,22 @@ def publish_shadow_build(
                     ON CONFLICT DO NOTHING
                     """,
                     (link.unit_id, link.concept_id, link.role),
+                )
+            cur.execute(
+                """
+                DELETE FROM retrieval_unit_facets
+                WHERE unit_id IN (SELECT id FROM retrieval_units WHERE build_id = %s::uuid)
+                """,
+                (bundle.build_id,),
+            )
+            for link in sorted(set(bundle.facets)):
+                cur.execute(
+                    """
+                    INSERT INTO retrieval_unit_facets (unit_id, facet_id)
+                    VALUES (%s::uuid, %s)
+                    ON CONFLICT DO NOTHING
+                    """,
+                    (link.unit_id, link.facet_id),
                 )
             cur.execute(
                 """

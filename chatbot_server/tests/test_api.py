@@ -509,3 +509,45 @@ def test_save_expert_answer_sets_draft_status() -> None:
 
     assert response.status_code == 200
     assert response.json()["question"]["status"] == "draft"
+
+
+def test_publish_answer_starts_curated_search_in_one_action(monkeypatch) -> None:
+    class FakeEmbedder:
+        def __init__(self, **_):
+            pass
+
+        def embed_query(self, _text):
+            return [0.01] * 1536
+
+    repo = InMemoryRepository()
+    question_id = repo.create_unanswered_question(
+        session_id="00000000-0000-0000-0000-000000000001",
+        question="그 프로그램 비용은요?",
+        category="hospital",
+        patient_context="파킨슨 입원 프로그램",
+        backend_reason="price facet missing",
+        route="hospital_admin",
+        blocked_reasons=[],
+        evidence_pack={},
+    )["id"]
+    monkeypatch.setattr("app.routes.admin.OpenAIQueryEmbeddingClient", FakeEmbedder)
+    app.dependency_overrides[require_admin] = lambda: AdminUser(
+        user_id="00000000-0000-0000-0000-000000000003"
+    )
+    client = client_with_repo(repo)
+    try:
+        response = client.post(
+            f"/api/admin/unanswered-questions/{question_id}/publish",
+            json={
+                "generalizedQuestion": "파킨슨 입원 프로그램 비용은 어떻게 확인하나요?",
+                "answer": "비용은 치료 구성과 입원 기간에 따라 달라 병원 원무팀에 확인해야 합니다.",
+                "alternativeQuestions": ["그 비용은요?", "입원비 얼마예요?"],
+            },
+        )
+    finally:
+        close_client(client)
+
+    assert response.status_code == 200
+    assert response.json()["question"]["status"] == "approved"
+    assert repo.curated_answers[question_id]["active"] is True
+    assert repo.curated_answers[question_id]["alternative_questions"] == ["그 비용은요?", "입원비 얼마예요?"]

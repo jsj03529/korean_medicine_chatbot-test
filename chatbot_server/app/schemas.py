@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 ChatRole = Literal["assistant", "user"]
@@ -59,6 +59,29 @@ class ExpertAnswerIn(BaseModel):
 
 class StatusUpdateIn(BaseModel):
     status: ReviewStatus
+
+
+class PublishAnswerIn(BaseModel):
+    generalized_question: str = Field(validation_alias="generalizedQuestion", min_length=1, max_length=1000)
+    answer: str = Field(min_length=1, max_length=12000)
+    alternative_questions: list[str] = Field(
+        default_factory=list,
+        validation_alias="alternativeQuestions",
+        max_length=20,
+    )
+
+    @field_validator("generalized_question", "answer")
+    @classmethod
+    def require_nonempty_text(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("must not be blank")
+        return cleaned
+
+    @field_validator("alternative_questions")
+    @classmethod
+    def normalize_alternatives(cls, value: list[str]) -> list[str]:
+        return list(dict.fromkeys(item.strip() for item in value if item.strip()))
 
 
 class QuestionResponse(BaseModel):

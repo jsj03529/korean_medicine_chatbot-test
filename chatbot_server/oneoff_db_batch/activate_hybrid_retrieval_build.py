@@ -24,7 +24,12 @@ def main() -> None:
     if not database_url:
         raise RuntimeError("DATABASE_URL is required")
 
-    with connect(database_url, row_factory=dict_row, connect_timeout=20) as conn:
+    with connect(
+        database_url,
+        row_factory=dict_row,
+        connect_timeout=20,
+        prepare_threshold=None,
+    ) as conn:
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(

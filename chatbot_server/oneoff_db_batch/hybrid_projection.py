@@ -29,6 +29,11 @@ UNIT_NAMESPACE = UUID("e79ee46f-f2cf-4783-a20d-e4b7556389ee")
 APPROVED_OPERATION_EVIDENCE_SOURCES = {"public_web", "operator_confirmed"}
 APPROVED_OPERATION_STATUSES = {"active", "conditional"}
 ELIGIBLE_CLAIM_MODES = {"direct", "supportive", "cautious"}
+AMBIGUOUS_INFERRED_INTERVENTIONS = {
+    "exercise_therapy",
+    "traditional_medicine_general",
+    "pharmacology_topic",
+}
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,12 @@ class ConceptLinkRecord:
     role: str
 
 
+@dataclass(frozen=True, order=True)
+class FacetLinkRecord:
+    unit_id: str
+    facet_id: str
+
+
 @dataclass
 class ProjectionBundle:
     build_key: str
@@ -83,6 +94,7 @@ class ProjectionBundle:
     documents: dict[str, SourceDocumentRecord] = field(default_factory=dict)
     units: list[RetrievalUnitRecord] = field(default_factory=list)
     concepts: list[ConceptLinkRecord] = field(default_factory=list)
+    facets: list[FacetLinkRecord] = field(default_factory=list)
     source_counts: Counter[str] = field(default_factory=Counter)
 
     def add_document(self, document: SourceDocumentRecord) -> None:
@@ -91,10 +103,17 @@ class ProjectionBundle:
             raise ValueError(f"Conflicting source document projection: {document.external_key}")
         self.documents[document.id] = document
 
-    def add_unit(self, unit: RetrievalUnitRecord, concepts: Iterable[tuple[str, str]] = ()) -> None:
+    def add_unit(
+        self,
+        unit: RetrievalUnitRecord,
+        concepts: Iterable[tuple[str, str]] = (),
+        facets: Iterable[str] = (),
+    ) -> None:
         self.units.append(unit)
         for concept_id, role in sorted(set(concepts)):
             self.concepts.append(ConceptLinkRecord(unit.id, concept_id, role))
+        for facet_id in sorted(set(facets)):
+            self.facets.append(FacetLinkRecord(unit.id, facet_id))
 
 
 class EmbeddingProvider(Protocol):
@@ -166,11 +185,34 @@ def project_sqlite_claims(
         condition_ids = dedupe([*condition_ids, string_or_none(row["condition_concept_id"])])
         intervention_ids = dedupe([*intervention_ids, string_or_none(row["intervention_concept_id"])])
         claim_text = str(row["claim_text"]).strip()
+        inferred_matches = match_concepts(
+            f"{claim_text}\n{document.title}",
+            concepts,
+            source="research_claim_projection",
+        )
+        condition_ids = dedupe(
+            [*condition_ids, *(match.concept_id for match in inferred_matches if match.role == "condition")]
+        )
+        intervention_ids = dedupe(
+            [
+                *intervention_ids,
+                *(
+                    match.concept_id
+                    for match in inferred_matches
+                    if match.role == "intervention"
+                    and match.concept_id not in AMBIGUOUS_INFERRED_INTERVENTIONS
+                ),
+            ]
+        )
+        outcome_ids = dedupe(
+            match.concept_id for match in inferred_matches if match.role in {"outcome", "symptom"}
+        )
         retrieval_text = build_claim_retrieval_text(
             claim_text=claim_text,
             claim_type=claim_type,
             condition_ids=condition_ids,
             intervention_ids=intervention_ids,
+            outcome_ids=outcome_ids,
             labels=labels,
             title=document.title,
             original_intervention=string_or_none(metadata.get("original_intervention")),
@@ -190,6 +232,9 @@ def project_sqlite_claims(
             active=True,
             metadata={
                 **metadata,
+                "condition_concept_ids": condition_ids,
+                "intervention_concept_ids": intervention_ids,
+                "outcome_concept_ids": outcome_ids,
                 "evidence_card_id": row["evidence_card_id"],
                 "claim_hash": row["claim_hash"],
                 "confidence": float(row["confidence"]),
@@ -201,8 +246,9 @@ def project_sqlite_claims(
         concept_links = [
             *((concept_id, "condition") for concept_id in condition_ids),
             *((concept_id, "intervention") for concept_id in intervention_ids),
+            *((concept_id, "outcome") for concept_id in outcome_ids),
         ]
-        bundle.add_unit(unit, concept_links)
+        bundle.add_unit(unit, concept_links, facets=[claim_type])
         bundle.source_counts["research_claim"] += 1
 
 
@@ -221,8 +267,15 @@ def project_operation_rows(
         document_type = values["document_type"].strip()
         base_key = f"hospital_operation:{source_id}:{document_type}:{normalize_text(title)}"
         source_version = values.get("last_updated", "").strip() or "v1"
+        operation_topic = classify_operation_topic(values)
+        unit_type = (
+            "patient_guidance"
+            if document_type == "hospital_patient_education"
+            and operation_topic in {"nutrition_education", "general_operation"}
+            else "operation_fact"
+        )
         document = make_document(
-            source_kind="hospital_operation",
+            source_kind="patient_guidance" if unit_type == "patient_guidance" else "hospital_operation",
             external_key=base_key,
             source_version=source_version,
             title=title,
@@ -230,7 +283,6 @@ def project_operation_rows(
             metadata=operation_metadata(values),
         )
         bundle.add_document(document)
-        operation_topic = classify_operation_topic(values)
         concept_links = operation_concept_links(values)
         parts = semantic_parts(body)
         parent_id: str | None = None
@@ -240,7 +292,7 @@ def project_operation_rows(
                 bundle=bundle,
                 document=document,
                 external_key=parent_key,
-                unit_type="operation_fact",
+                unit_type=unit_type,
                 operation_topic=operation_topic,
                 retrieval_text=build_operation_retrieval_text(values, operation_topic, body),
                 answer_text=body,
@@ -253,7 +305,7 @@ def project_operation_rows(
                 metadata={**operation_metadata(values), "is_parent": True},
             )
             parent_id = parent.id
-            bundle.add_unit(parent, concept_links)
+            bundle.add_unit(parent, concept_links, facets=[operation_topic])
             bundle.source_counts["operation_parent"] += 1
 
         for index, part in enumerate(parts, start=1):
@@ -263,7 +315,7 @@ def project_operation_rows(
                 document=document,
                 parent_unit_id=parent_id,
                 external_key=external_key,
-                unit_type="operation_fact",
+                unit_type=unit_type,
                 operation_topic=operation_topic,
                 retrieval_text=build_operation_retrieval_text(values, operation_topic, part),
                 answer_text=body,
@@ -275,8 +327,8 @@ def project_operation_rows(
                 verified_at=string_or_none(values.get("status_checked_at") or values.get("last_updated")),
                 metadata={**operation_metadata(values), "fact_text": part},
             )
-            bundle.add_unit(unit, concept_links)
-            bundle.source_counts["operation_fact"] += 1
+            bundle.add_unit(unit, concept_links, facets=[operation_topic])
+            bundle.source_counts[unit_type] += 1
 
 
 def project_curated_answers(
@@ -290,6 +342,7 @@ def project_curated_answers(
         answer_id = str(row["id"])
         question = str(row["generalized_question"]).strip()
         answer = str(row["generalized_answer"]).strip()
+        alternative_questions = mapping_string_list(row.get("alternative_questions"))
         if not question or not answer:
             bundle.source_counts["curated_skipped"] += 1
             continue
@@ -311,17 +364,19 @@ def project_curated_answers(
             },
         )
         bundle.add_document(document)
+        searchable_answer = "\n".join([question, *alternative_questions, answer])
         concept_links = [
             (match.concept_id, normalize_concept_role(match.role))
-            for match in match_concepts(f"{question}\n{answer}", concepts, source="curated_answer")
+            for match in match_concepts(searchable_answer, concepts, source="curated_answer")
         ]
+        curated_facets = infer_curated_facets("\n".join([question, *alternative_questions]))
         parent = make_unit(
             bundle=bundle,
             document=document,
             external_key=f"{base_key}:parent",
             unit_type="curated_answer",
             question_pattern=question,
-            retrieval_text=f"자료유형: 사람 모범답안\n대표 질문: {question}\n답변: {answer}",
+            retrieval_text=build_curated_retrieval_text(question, alternative_questions, answer),
             answer_text=answer,
             answer_mode="not_applicable",
             sequence=0,
@@ -330,7 +385,7 @@ def project_curated_answers(
             verified_at=string_or_none(row.get("approved_at")),
             metadata={"is_parent": True, **document.metadata},
         )
-        bundle.add_unit(parent, concept_links)
+        bundle.add_unit(parent, concept_links, facets=curated_facets)
         question_unit = make_unit(
             bundle=bundle,
             document=document,
@@ -338,7 +393,7 @@ def project_curated_answers(
             external_key=f"{base_key}:question",
             unit_type="curated_answer",
             question_pattern=question,
-            retrieval_text=f"자료유형: 사람 모범답안\n대표 질문: {question}\n핵심 답변: {answer}",
+            retrieval_text=build_curated_retrieval_text(question, alternative_questions, answer),
             answer_text=answer,
             answer_mode="not_applicable",
             sequence=1,
@@ -347,7 +402,7 @@ def project_curated_answers(
             verified_at=string_or_none(row.get("approved_at")),
             metadata={"child_kind": "question", **document.metadata},
         )
-        bundle.add_unit(question_unit, concept_links)
+        bundle.add_unit(question_unit, concept_links, facets=curated_facets)
         bundle.source_counts["curated_answer"] += 1
 
         paragraphs = paragraph_parts(answer)
@@ -369,7 +424,7 @@ def project_curated_answers(
                     verified_at=string_or_none(row.get("approved_at")),
                     metadata={"child_kind": "answer_paragraph", "paragraph": paragraph, **document.metadata},
                 )
-                bundle.add_unit(paragraph_unit, concept_links)
+                bundle.add_unit(paragraph_unit, concept_links, facets=curated_facets)
                 bundle.source_counts["curated_answer_paragraph"] += 1
 
 
@@ -400,6 +455,7 @@ def embed_bundle(bundle: ProjectionBundle, provider: EmbeddingProvider, *, batch
         documents=dict(bundle.documents),
         units=units,
         concepts=list(bundle.concepts),
+        facets=list(bundle.facets),
         source_counts=Counter(bundle.source_counts),
     )
 
@@ -446,6 +502,11 @@ def projection_report(
             errors.append(f"invalid_concept_role:{link.unit_id}:{link.role}")
         if link.concept_id not in known_concept_ids:
             errors.append(f"unknown_concept:{link.concept_id}")
+    for link in bundle.facets:
+        if link.unit_id not in unit_id_set:
+            errors.append(f"orphan_facet_link:{link.unit_id}:{link.facet_id}")
+        if not link.facet_id.strip():
+            errors.append(f"empty_facet:{link.unit_id}")
 
     claim_units = [unit for unit in bundle.units if unit.unit_type == "research_claim"]
     if any(unit.answer_mode == "exclude" for unit in claim_units):
@@ -468,6 +529,7 @@ def projection_report(
         "units_active": sum(1 for unit in bundle.units if unit.active),
         "units_embedded": sum(1 for unit in bundle.units if unit.embedding is not None),
         "concept_links": len(set(bundle.concepts)),
+        "facet_links": len(set(bundle.facets)),
         "unit_types": dict(sorted(unit_type_counts.items())),
         "claim_types": dict(sorted(claim_type_counts.items())),
         "answer_modes": dict(sorted(answer_mode_counts.items())),
@@ -478,6 +540,7 @@ def projection_report(
         "documents": sorted((doc.id, doc.content_hash) for doc in bundle.documents.values()),
         "units": sorted((unit.id, unit.content_hash) for unit in bundle.units),
         "concepts": sorted((link.unit_id, link.concept_id, link.role) for link in set(bundle.concepts)),
+        "facets": sorted((link.unit_id, link.facet_id) for link in set(bundle.facets)),
         "embedding_model": EMBEDDING_MODEL,
         "embedding_dimensions": EMBEDDING_DIMENSIONS,
     }
@@ -606,12 +669,14 @@ def build_claim_retrieval_text(
     claim_type: str,
     condition_ids: list[str],
     intervention_ids: list[str],
+    outcome_ids: list[str],
     labels: Mapping[str, str],
     title: str,
     original_intervention: str | None,
 ) -> str:
     conditions = ", ".join(labels.get(value, value) for value in condition_ids) or "미지정"
     interventions = ", ".join(labels.get(value, value) for value in intervention_ids)
+    outcomes = ", ".join(labels.get(value, value) for value in outcome_ids)
     if original_intervention and original_intervention not in interventions:
         interventions = ", ".join(value for value in (interventions, original_intervention) if value)
     return "\n".join(
@@ -619,6 +684,7 @@ def build_claim_retrieval_text(
             "자료유형: 연구 claim",
             f"질환: {conditions}",
             f"중재: {interventions or '미지정'}",
+            f"결과·증상: {outcomes or '미지정'}",
             f"claim 유형: {claim_type}",
             f"주장: {claim_text}",
             f"논문: {title}",
@@ -696,6 +762,34 @@ def build_operation_retrieval_text(values: Mapping[str, str], topic: str, fact: 
     )
 
 
+def build_curated_retrieval_text(question: str, alternatives: list[str], answer: str) -> str:
+    lines = ["자료유형: 사람 모범답안", f"대표 질문: {question}"]
+    if alternatives:
+        lines.append(f"유사 질문: {' | '.join(alternatives)}")
+    lines.append(f"답변: {answer}")
+    return "\n".join(lines)
+
+
+def infer_curated_facets(text: str) -> list[str]:
+    normalized = normalize_text(text)
+    rules = {
+        "admission_preparation": ("준비물", "챙겨", "서류"),
+        "admission_process": ("입원절차", "입원수속", "입원하려면"),
+        "contact": ("전화", "문의", "예약"),
+        "price_policy": ("가격", "비용", "입원비"),
+        "facility_policy": ("맨발", "시설"),
+        "nutrition_education": ("음식", "식이", "영양"),
+        "discharge_follow_up": ("퇴원", "사후관리", "외래"),
+        "program_components": ("프로그램", "치료구성"),
+        "hospital_service": ("진료", "의료진", "클리닉"),
+        "clinical_effect": ("효과", "도움", "개선", "연구"),
+        "mechanism": ("기전", "원리", "작용"),
+        "trust_and_expectation": ("받고있는치료", "정말", "다필요", "모든치료", "전부효과"),
+    }
+    matched = [facet for facet, terms in rules.items() if any(term in normalized for term in terms)]
+    return matched or ["general_information"]
+
+
 def semantic_parts(text: str) -> list[str]:
     paragraphs = paragraph_parts(text)
     parts: list[str] = []
@@ -744,6 +838,19 @@ def string_list(value: Any) -> list[str]:
     if not isinstance(value, list):
         return []
     return [str(item).strip() for item in value if str(item).strip()]
+
+
+def mapping_string_list(value: Any) -> list[str]:
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    if isinstance(value, str) and value.strip():
+        try:
+            parsed = json.loads(value)
+        except json.JSONDecodeError:
+            return [item.strip() for item in value.split("|") if item.strip()]
+        if isinstance(parsed, list):
+            return [str(item).strip() for item in parsed if str(item).strip()]
+    return []
 
 
 def string_or_none(value: Any) -> str | None:

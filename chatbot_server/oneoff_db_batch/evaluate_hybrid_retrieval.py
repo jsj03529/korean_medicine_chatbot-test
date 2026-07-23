@@ -19,12 +19,11 @@ if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
 from admission_chatbot.answer_evaluation import judge_answer
-from admission_chatbot.evidence_assembler import assemble_evidence_pack
-from admission_chatbot.evidence_reranker import rerank_evidence
+from admission_chatbot.conversation_plan import build_conversation_plan
 from admission_chatbot.hybrid_retrieval import OpenAIQueryEmbeddingClient
 from admission_chatbot.llm_answer import generate_answer_from_pack
-from admission_chatbot.query_planner import build_query_plan
-from admission_chatbot.question_router import SAFETY_ROUTES, route_question
+from admission_chatbot.v2_assembler import assemble_v2_evidence_pack, safety_pack
+from admission_chatbot.v2_reranker import rerank_for_facets
 from admission_chatbot.retrieval_evaluation import (
     aggregate_evaluation,
     evaluate_selected_evidence,
@@ -106,7 +105,7 @@ def run_evaluation(
         overall_pass = retrieval_summary["pass"] and answer_summary["pass"]
         return {
             "scope": {
-                "mode": "shadow-evaluation",
+                "mode": "supabase-v2-shadow-evaluation",
                 "buildActivated": False,
                 "runtimeFlagsChanged": False,
                 "generatedAnswers": generate_answers,
@@ -139,29 +138,27 @@ def evaluate_case(
     store_shadow_run: bool,
 ) -> dict[str, Any]:
     started = monotonic()
-    decision = route_question(case.question)
-    if decision.route in SAFETY_ROUTES:
+    plan = build_conversation_plan(case.question, [], settings)
+    if plan.safety.hard_stop:
+        pack = safety_pack(plan)
         return evaluate_selected_evidence(
             case,
-            actual_route=decision.route,
+            actual_route=pack.route,
             selected=[],
         )
 
-    plan = None
     retrieval = None
     selected: list[dict[str, Any]] = []
     try:
-        plan = build_query_plan(case.question, {}, settings)
-        query_embedding = embedder.embed_query(case.question)
-        retrieval = repository.hybrid.retrieve(
+        query_embedding = embedder.embed_query(plan.standalone_question)
+        retrieval = repository.hybrid.retrieve_v2(
             plan,
-            case.question,
             query_embedding,
             build_key=build_key,
             required_status="shadow",
         )
-        rerank = rerank_evidence(case.question, plan, retrieval.candidates, settings)
-        pack = assemble_evidence_pack(case.question, plan, rerank, limit=settings.evidence_limit)
+        rerank = rerank_for_facets(plan, retrieval.candidates, settings)
+        pack = assemble_v2_evidence_pack(plan, rerank, limit=settings.evidence_limit)
         selected = selected_payload(pack)
         result = evaluate_selected_evidence(
             case,
@@ -179,6 +176,7 @@ def evaluate_case(
             generated = generate_answer_from_pack(pack, settings)
             answer_payload: dict[str, Any] = {
                 "answer": generated.answer,
+                "answerSegments": generated.answer_segments,
                 "route": generated.route,
                 "answerable": generated.answerable,
                 "citations": [asdict(item) for item in generated.citations],
@@ -190,6 +188,7 @@ def evaluate_case(
                     answer=generated.answer,
                     reference_answer=reference_answer,
                     evidence_items=answer_evidence_payload(pack),
+                    answer_segments=generated.answer_segments,
                     model=settings.openai_router_model,
                     api_key=settings.openai_api_key,
                 )
@@ -219,11 +218,11 @@ def evaluate_case(
     except Exception as exc:
         result = evaluate_selected_evidence(
             case,
-            actual_route=decision.route,
+            actual_route="out_of_scope",
             selected=selected,
             error=str(exc),
         )
-        result["queryPlan"] = plan.as_dict() if plan else None
+        result["queryPlan"] = plan.as_dict()
         result["candidateCount"] = len(retrieval.candidates) if retrieval else 0
         result["latencyMs"] = int((monotonic() - started) * 1000)
         return result
@@ -251,6 +250,7 @@ def answer_evidence_payload(pack) -> list[dict[str, Any]]:
     return [
         {
             "sourceIndex": index,
+            "evidenceId": f"retrieval_units:{item['unitId']}",
             **item,
         }
         for index, item in enumerate(selected_payload(pack), start=1)

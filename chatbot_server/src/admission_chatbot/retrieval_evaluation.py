@@ -95,7 +95,7 @@ def evaluate_selected_evidence(
     selected_topics = [
         str(item.get("operationTopic") or "")
         for item in selected
-        if str(item.get("unitType") or "") == "operation_fact"
+        if str(item.get("unitType") or "") in {"operation_fact", "patient_guidance"}
     ]
     item_results = [evaluate_item(expected, item) for item in selected]
     source_checks = {
@@ -154,7 +154,7 @@ def evaluate_item(expected: EvaluationExpectation, item: Mapping[str, Any]) -> d
     violations: list[str] = []
     if unit_type not in expected.allowed_unit_types:
         violations.append("wrong_source_type")
-    if unit_type == "operation_fact" and expected.allowed_operation_topics:
+    if unit_type in {"operation_fact", "patient_guidance"} and expected.allowed_operation_topics:
         if operation_topic not in expected.allowed_operation_topics:
             violations.append("wrong_operation_topic")
     if unit_type == "research_claim" and expected.allowed_intervention_ids:
