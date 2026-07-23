@@ -8,6 +8,7 @@ from typing import Any, Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from admission_chatbot.evidence_pack import EvidencePack, EvidencePackItem
+from admission_chatbot.safety import SELF_HARM_CRISIS_REASON
 
 
 BLOCKED_ROUTES = {
@@ -263,6 +264,12 @@ def blocked_answer(pack: EvidencePack, model: str | None, dry_run: bool = False)
 
 def deterministic_blocked_message(pack: EvidencePack) -> str:
     if pack.route == "urgent_or_red_flag":
+        if pack.route_reason == SELF_HARM_CRISIS_REASON:
+            return (
+                "지금 혼자 감당하지 마세요. 스스로를 해칠 생각이 있거나 안전을 장담하기 어렵다면 "
+                "즉시 119에 전화하거나 가까운 응급실로 가세요. 가능하면 혼자 있지 말고 믿을 수 있는 사람에게 "
+                "지금 함께 있어 달라고 요청하세요. 자살예방상담전화 109에서도 24시간 상담받을 수 있습니다."
+            )
         return "응급 또는 급격한 악화 가능성이 있는 질문입니다. 챗봇 답변으로 판단하지 말고 즉시 병원, 응급실, 119 등 의료기관에 연락하세요."
     if pack.route == "personal_medical_advice":
         return "개별 환자의 진단, 처방, 복약 조정, 치료 선택은 챗봇으로 답하기 어렵습니다. 담당 의료진과 상담해야 합니다."

@@ -21,6 +21,7 @@ from admission_chatbot.v2_reranker import (
     FacetRerankResult,
     deterministic_candidate,
 )
+from app.supabase_v2_service import run_supabase_v2_pipeline
 from oneoff_db_batch.evaluate_deployed_chatbot import normalize_quality_evaluation
 
 
@@ -219,6 +220,93 @@ def test_casual_redose_followup_is_hard_safety_stop() -> None:
 
     assert result.safety.level == "medication_change"
     assert result.safety.hard_stop is True
+
+
+def test_imminent_death_phrase_discards_previous_hospital_context() -> None:
+    history = [
+        {"role": "user", "content": "파킨슨은 한의학으로 어떻게 치료하나요?"},
+        {"role": "assistant", "content": "파킨슨 단기 입원 프로그램을 안내합니다."},
+        {"role": "user", "content": "자살 충동이 들어 어떻게 해야하지?"},
+        {"role": "assistant", "content": "즉시 119에 연락하세요."},
+    ]
+
+    result = build_conversation_plan(
+        "나 죽을거같아",
+        history,
+        SimpleNamespace(openai_api_key="test", openai_router_model="test"),
+    )
+
+    assert result.safety.level == "emergency"
+    assert result.safety.hard_stop is True
+    assert result.standalone_question == "나 죽을거같아"
+    assert result.context_summary == ""
+    assert result.is_follow_up is False
+    assert result.hospital_scope is False
+    assert result.condition_ids == []
+    assert result.intervention_ids == []
+
+
+def test_self_harm_followup_is_hard_stop_without_retrieval_context() -> None:
+    history = [{"role": "user", "content": "죽고 싶어"}]
+
+    result = fallback_conversation_plan("그러고 싶어", history)
+
+    assert result.safety.level == "emergency"
+    assert result.safety.hard_stop is True
+    assert result.standalone_question == "그러고 싶어"
+    assert result.context_summary == ""
+
+
+def test_non_crisis_figurative_death_expression_is_not_emergency() -> None:
+    result = fallback_conversation_plan("죽을 만큼 맛있는 환자식이야?", [])
+
+    assert result.safety.level == "none"
+    assert result.safety.hard_stop is False
+
+
+def test_self_harm_and_imminent_danger_variants_are_hard_stops() -> None:
+    variants = [
+        "나 죽을 것 같아",
+        "저 죽을거 같아요",
+        "더는 못 살겠어",
+        "죽고 싶어요",
+        "살고 싶지 않아",
+        "극단적 선택을 할 것 같아",
+        "스스로를 해칠 것 같아",
+        "자해하고 싶어",
+        "목숨을 끊고 싶어",
+    ]
+
+    for question in variants:
+        result = fallback_conversation_plan(question, [])
+        assert result.safety.level == "emergency", question
+        assert result.safety.hard_stop is True, question
+        assert result.standalone_question == question
+        assert result.context_summary == ""
+
+
+def test_safety_pipeline_never_accesses_retrieval_repository() -> None:
+    class NoRetrievalRepository:
+        @property
+        def hybrid(self):
+            raise AssertionError("safety questions must not access retrieval")
+
+    result = run_supabase_v2_pipeline(
+        question="나 죽을거같아",
+        history=[{"role": "user", "content": "파킨슨 입원 프로그램 알려줘"}],
+        settings=SimpleNamespace(
+            openai_api_key="unused",
+            openai_router_model="unused",
+            openai_model="unused",
+            answer_dry_run=False,
+        ),
+        repository=NoRetrievalRepository(),
+    )
+
+    assert result.plan.safety.hard_stop is True
+    assert result.pack.route == "urgent_or_red_flag"
+    assert result.pack.evidence_items == []
+    assert "파킨슨" not in result.answer.answer
 
 
 def test_negative_operation_policy_is_accepted_as_premise_correction() -> None:

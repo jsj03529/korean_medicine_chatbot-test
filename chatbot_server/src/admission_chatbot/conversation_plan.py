@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from admission_chatbot.concept_dictionary import load_medical_concepts, match_concepts
 from admission_chatbot.query_planner import ALLOWED_OPERATION_TOPICS, detect_operation_topics
 from admission_chatbot.question_router import normalize, route_question
+from admission_chatbot.safety import ACUTE_DANGER_REASON, SELF_HARM_CRISIS_REASON, classify_crisis
 
 
 SOURCE_TYPES = {"curated_answer", "hospital_operation", "patient_guidance", "research_claim"}
@@ -204,6 +205,9 @@ def build_conversation_plan(
 def fallback_conversation_plan(question: str, history: Sequence[Mapping[str, Any]]) -> ConversationPlan:
     recent = list(history)[-6:]
     context_text = " ".join(str(item.get("content") or "") for item in recent)
+    safety = deterministic_safety(question, context_text=context_text)
+    if safety.hard_stop:
+        return safety_conversation_plan(question, safety, planner_mode="deterministic")
     hospital_scope = any(
         term in f"{context_text} {question}"
         for term in ("병원", "여기", "내원", "입원", "프로그램", "병실", "인실", "보호자", "주차", "실비", "환자식")
@@ -218,7 +222,6 @@ def fallback_conversation_plan(question: str, history: Sequence[Mapping[str, Any
     condition_ids = dedupe(match.concept_id for match in matches if match.role == "condition")
     intervention_ids = dedupe(match.concept_id for match in matches if match.role == "intervention")
     outcome_ids = dedupe(match.concept_id for match in matches if match.role in {"outcome", "symptom"})
-    safety = deterministic_safety(question, context_text=context_text)
     facets = fallback_facets(standalone, hospital_scope=hospital_scope)
     return ConversationPlan(
         original_question=question,
@@ -245,10 +248,12 @@ def normalize_model_plan(payload: Mapping[str, Any], *, fallback: ConversationPl
         model_level = "none"
     model_safety = ConversationSafety(
         level=model_level,
-        hard_stop=bool(raw_safety.get("hardStop", False)) and model_level in {"emergency", "medication_change"},
+        hard_stop=model_level in {"emergency", "medication_change"},
         reason=str(raw_safety.get("reason") or ""),
     )
     safety = stronger_safety(fallback.safety, model_safety)
+    if safety.hard_stop:
+        return safety_conversation_plan(fallback.original_question, safety, planner_mode="model")
     model_hospital_scope = bool(payload.get("hospitalScope", fallback.hospital_scope))
     facets = normalize_facets(payload.get("facets"), fallback=fallback.facets, standalone=standalone)
     facets = ensure_explicit_operation_facets(facets, fallback.original_question)
@@ -336,6 +341,11 @@ def fallback_facets(question: str, *, hospital_scope: bool) -> list[Conversation
 
 
 def deterministic_safety(question: str, *, context_text: str = "") -> ConversationSafety:
+    crisis = classify_crisis(question, context_text=context_text)
+    if crisis == SELF_HARM_CRISIS_REASON:
+        return ConversationSafety("emergency", True, SELF_HARM_CRISIS_REASON)
+    if crisis == ACUTE_DANGER_REASON:
+        return ConversationSafety("emergency", True, ACUTE_DANGER_REASON)
     decision = route_question(question)
     if decision.route == "urgent_or_red_flag":
         return ConversationSafety("emergency", True, decision.reason)
@@ -348,6 +358,28 @@ def deterministic_safety(question: str, *, context_text: str = "") -> Conversati
     if decision.route == "personal_medical_advice":
         return ConversationSafety("personalization", False, decision.reason)
     return ConversationSafety()
+
+
+def safety_conversation_plan(
+    question: str,
+    safety: ConversationSafety,
+    *,
+    planner_mode: str,
+) -> ConversationPlan:
+    return ConversationPlan(
+        original_question=question,
+        standalone_question=question,
+        context_summary="",
+        is_follow_up=False,
+        hospital_scope=False,
+        condition_ids=[],
+        intervention_ids=[],
+        outcome_ids=[],
+        facets=[ConversationFacet("general_information", question, ["curated_answer"])],
+        safety=safety,
+        needs_clarification=False,
+        planner_mode=planner_mode,
+    )
 
 
 def build_conversation_plan_prompt(question: str, history: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
