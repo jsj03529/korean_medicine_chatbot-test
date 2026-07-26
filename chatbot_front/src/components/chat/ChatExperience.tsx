@@ -3,10 +3,13 @@
 import {
   ArrowUp,
   Bot,
+  Building2,
+  Clock3,
   LayoutDashboard,
   MessageSquareText,
   PanelLeftClose,
   PanelLeftOpen,
+  PhoneCall,
   Plus,
   Sparkles
 } from "lucide-react";
@@ -21,7 +24,7 @@ import {
   sendMessage,
   startNewSession
 } from "@/services/chat-service";
-import type { ChatMessage, ChatSession } from "@/types/chat";
+import type { ChatContact, ChatMessage, ChatSession } from "@/types/chat";
 
 export function ChatExperience() {
   const [session, setSession] = useState<ChatSession | null>(null);
@@ -179,7 +182,7 @@ export function ChatExperience() {
             </div>
             <div className="hidden items-center gap-2 rounded-lg border border-clinical-line bg-clinical-wash px-3 py-2 text-xs font-medium text-clinical-muted md:flex">
               <Bot size={15} className="text-clinical-teal" aria-hidden />
-              안내용 프로토타입
+              한방in
             </div>
           </header>
 
@@ -268,6 +271,7 @@ export function ChatExperience() {
 
 function MessageBubble({ message }: { message: ChatMessage }) {
   const isUser = message.role === "user";
+  const contacts = !isUser ? message.structuredContent?.contacts ?? [] : [];
 
   return (
     <article className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
@@ -279,6 +283,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         }`}
       >
         <p className="whitespace-pre-wrap">{message.content}</p>
+        {contacts.length ? <ContactList contacts={contacts} /> : null}
         <time
           className={`mt-3 block text-xs ${
             isUser ? "text-white/72" : "text-clinical-muted"
@@ -292,5 +297,45 @@ function MessageBubble({ message }: { message: ChatMessage }) {
         </time>
       </div>
     </article>
+  );
+}
+
+function ContactList({ contacts }: { contacts: ChatContact[] }) {
+  return (
+    <div className="mt-4 border-t border-clinical-line pt-4">
+      <div className="flex flex-col gap-3">
+        {contacts.map((contact) => (
+          <div className="flex flex-col gap-2" key={`${contact.department}-${contact.purpose}-${contact.phone ?? ""}`}>
+            <div className="flex items-start gap-2">
+              <Building2 size={16} className="mt-0.5 shrink-0 text-clinical-teal" aria-hidden />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-clinical-muted">담당 부서</p>
+                <p className="break-words text-sm font-semibold text-clinical-ink">{contact.department}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pl-6">
+              <span className="text-sm font-medium text-clinical-ink">{contact.purpose}</span>
+              {contact.availableHours ? (
+                <span className="inline-flex items-center gap-1 text-xs text-clinical-muted">
+                  <Clock3 size={13} aria-hidden />
+                  {contact.availableHours}
+                </span>
+              ) : null}
+            </div>
+            {contact.phone ? (
+              <a
+                className="focus-ring ml-6 inline-flex min-h-10 w-fit items-center gap-2 rounded-lg bg-clinical-teal px-3 py-2 text-sm font-semibold text-white transition hover:bg-clinical-tealDark"
+                href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`}
+                aria-label={`${contact.purpose} 전화 걸기 ${contact.phone}`}
+              >
+                <PhoneCall size={16} aria-hidden />
+                <span>전화 걸기</span>
+                <span className="font-mono text-xs">{contact.phone}</span>
+              </a>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -17,12 +17,29 @@
 ```ts
 type ChatRole = "assistant" | "user";
 
+type ChatContact = {
+  department: string;
+  purpose: string;
+  phone?: string | null;
+  availableHours?: string | null;
+  contactType?: string | null;
+  validFrom?: string | null;
+  validUntil?: string | null;
+  sourceUrl?: string | null;
+  topicCode?: string | null;
+};
+
+type ChatStructuredContent = {
+  contacts: ChatContact[];
+};
+
 type ChatMessage = {
   id: string;
   sessionId: string;
   role: ChatRole;
   content: string;
   createdAt: string;
+  structuredContent?: ChatStructuredContent | null;
 };
 
 type ChatSession = {
@@ -110,6 +127,17 @@ Response:
     "sessionId": "7c1a4d3e-2c5f-4db6-9de2-34dd6c8b10ea",
     "role": "assistant",
     "content": "입원 준비물 안내 예시 응답입니다.",
+    "structuredContent": {
+      "contacts": [
+        {
+          "department": "원무팀 입·퇴원 창구",
+          "purpose": "입원 문의",
+          "phone": "042-470-9102",
+          "contactType": "phone",
+          "validFrom": "2026-07-23"
+        }
+      ]
+    },
     "createdAt": "2026-07-22T10:01:00+09:00"
   }
 }
@@ -119,7 +147,8 @@ Notes:
 
 - `content`가 비어 있거나 공백뿐이면 `400`을 반환한다.
 - 답변 불가/정책상 보류/근거 확인 필요 여부는 백엔드가 판단하고 저장한다.
-- 환자 화면 v1은 assistant message 1개만 필요로 한다. 추후 출처, 추천 후속 질문, 안전 문구가 필요하면 별도 필드로 확장한다.
+- `structuredContent.contacts`는 선택 필드다. 연락처는 답변 본문에 섞지 않고 이 배열을 기준으로 담당 부서, 문의 목적, 전화 걸기 버튼을 표시한다.
+- 연락처 값은 기준 데이터에서 조립하며 LLM 응답 문자열에서 추정하지 않는다.
 
 ## Admin Review APIs
 

@@ -297,6 +297,7 @@ def build_answer_prompt(pack: EvidencePack) -> list[dict[str, str]]:
         "Do not infer hospital programs, clinical effects, fees, schedules, or medical advice beyond the evidence. "
         "If an asked facet is not answered, state briefly that the specific detail cannot currently be confirmed and name only that missing detail. "
         "Do not say '제공된 자료', '현재 소스', '확정 운영 안내', '공개 안내', or otherwise describe the retrieval process. "
+        "Do not write phone numbers, contact blocks, or department/contact headings in the answer text; runtime code appends contact details from structured hospital contact records. "
         "Do not include citation numbers, source indices, bracketed references such as [1], or internal identifiers in answer. "
         + PATIENT_FRIENDLY_STYLE_POLICY
     )
@@ -331,8 +332,7 @@ def build_answer_prompt(pack: EvidencePack) -> list[dict[str, str]]:
             "phrases such as 'research results differ', 'more studies are needed', or 'effects were not clear' unless "
             "the user specifically asks about evidence quality or risks. "
             "Describe findings as literature evidence, not diagnosis, prescription, or a recommendation to start/stop treatment. "
-            "If hospital department, doctor, or phone evidence is present, include it as the consultation contact; otherwise, "
-            "recommend consulting the user's 담당 의료진 without inventing a name or phone number. "
+            "Recommend consulting the user's 담당 의료진 without inventing a name or phone number. "
             "For comparisons, do not say one option is better or that combining options is superior unless a supplied item directly "
             "compares them. Explain the separately supported findings and say that no direct comparison is confirmed."
         )
@@ -344,8 +344,7 @@ def build_answer_prompt(pack: EvidencePack) -> list[dict[str, str]]:
             "and contact information. Do not create a personalized treatment plan, decide admission necessity, "
             "or claim that a treatment will be provided to the individual user. Say actual care is decided after consultation. "
             "A contact number alone does not prove same-day availability. Never say that contact, a visit, or treatment is "
-            "available today unless an evidence item explicitly confirms same-day availability. State the confirmed phone "
-            "number directly and ask the user to confirm today's availability by phone."
+            "available today unless an evidence item explicitly confirms same-day availability. Ask the user to confirm today's availability through the contact block shown with the answer."
             " Do not list clinician names unless the user asks who the clinicians are. A clinician profile listing Parkinson's "
             "disease supports that the condition is seen, but does not by itself prove a specific test, procedure, or treatment."
         )

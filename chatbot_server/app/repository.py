@@ -110,6 +110,45 @@ class SupabaseRepository:
                 rows = list(cur.fetchall())
         return list(reversed(rows))
 
+    def list_department_contact_data(self) -> list[dict[str, Any]]:
+        with self._connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    select
+                      d.id as department_id,
+                      d.name as department_name,
+                      d.department_type,
+                      d.description as department_description,
+                      d.active as department_active,
+                      c.id as contact_id,
+                      c.contact_type,
+                      c.contact_value,
+                      c.label as contact_label,
+                      c.available_hours,
+                      c.priority as contact_priority,
+                      c.valid_from::text,
+                      c.valid_until::text,
+                      c.active as contact_active,
+                      c.source_url,
+                      t.topic_type,
+                      t.topic_code,
+                      t.aliases,
+                      t.routing_priority,
+                      t.active as topic_active
+                    from department_topics t
+                    join hospital_departments d on d.id = t.department_id
+                    join department_contacts c on c.id = t.contact_id
+                    where d.active
+                      and c.active
+                      and t.active
+                      and (c.valid_from is null or c.valid_from <= current_date)
+                      and (c.valid_until is null or c.valid_until >= current_date)
+                    order by t.routing_priority desc, c.priority desc
+                    """
+                )
+                return list(cur.fetchall())
+
     def create_unanswered_question(
         self,
         *,

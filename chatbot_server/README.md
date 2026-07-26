@@ -29,4 +29,4 @@ Copy `.env.example` and set:
 - `KB_SQLITE_PATH`: defaults to `data/db/chatbot.sqlite`.
 - `FRONTEND_ORIGINS`: comma-separated allowed origins.
 
-Apply `migrations/001_runtime_tables.sql` to Supabase before deployment.
+Apply the SQL files in `migrations/` to Supabase in numeric order before deployment.

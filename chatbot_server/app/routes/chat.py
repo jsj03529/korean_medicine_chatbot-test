@@ -23,6 +23,7 @@ from app.answer_service import (
     system_error_answer,
 )
 from app.config import Settings
+from app.contact_routing import build_structured_content, strip_contact_details_from_answer
 from app.dependencies import get_app_settings, get_repository
 from app.errors import api_error
 from app.hybrid_service import apply_hybrid_retrieval
@@ -52,7 +53,7 @@ def suggested_questions() -> SuggestedQuestionsOut:
     )
 
 
-@router.post("/messages", response_model=MessageResponse)
+@router.post("/messages", response_model=MessageResponse, response_model_exclude_none=True)
 def send_message(
     payload: CreateMessageIn,
     request: Request,
@@ -171,10 +172,22 @@ def send_message(
             extra={"errorCode": "ANSWER_GENERATION_ERROR", "errorMessage": str(exc)},
         )
 
+    structured_content = build_structured_content(
+        question=content,
+        standalone_question=rewrite.standalone_question,
+        route=generated.route,
+        pack=pack,
+        metadata=metadata,
+        repository=repository,
+    )
+    answer_content = strip_contact_details_from_answer(generated.answer, structured_content)
+    if structured_content:
+        metadata["structuredContent"] = structured_content
+
     assistant_row = repository.insert_message(
         session_id=session_id,
         role="assistant",
-        content=generated.answer,
+        content=answer_content,
         route=generated.route,
         answerable=generated.answerable,
         metadata=metadata,
@@ -203,7 +216,7 @@ def send_message(
             evidence_pack=evidence_pack_dict(pack),
         )
 
-    return MessageResponse(message=ChatMessageOut.model_validate(assistant_row))
+    return MessageResponse(message=chat_message_out(assistant_row, structured_content))
 
 
 def send_message_supabase_v2(
@@ -217,6 +230,7 @@ def send_message_supabase_v2(
     repository,
 ) -> MessageResponse:
     pack = None
+    standalone_question = content
     try:
         result = run_supabase_v2_pipeline(
             question=content,
@@ -224,6 +238,7 @@ def send_message_supabase_v2(
             settings=settings,
             repository=repository,
         )
+        standalone_question = result.plan.standalone_question
         pack = result.pack
         generated = result.answer
         metadata = answer_metadata(
@@ -254,10 +269,22 @@ def send_message_supabase_v2(
             },
         )
 
+    structured_content = build_structured_content(
+        question=content,
+        standalone_question=standalone_question,
+        route=generated.route,
+        pack=pack,
+        metadata=metadata,
+        repository=repository,
+    )
+    answer_content = strip_contact_details_from_answer(generated.answer, structured_content)
+    if structured_content:
+        metadata["structuredContent"] = structured_content
+
     assistant_row = repository.insert_message(
         session_id=session_id,
         role="assistant",
-        content=generated.answer,
+        content=answer_content,
         route=generated.route,
         answerable=generated.answerable,
         metadata=metadata,
@@ -278,4 +305,10 @@ def send_message_supabase_v2(
             blocked_reasons=generated.blocked_reasons or (pack.blocked_reasons if pack else []),
             evidence_pack=evidence_pack_dict(pack),
         )
-    return MessageResponse(message=ChatMessageOut.model_validate(assistant_row))
+    return MessageResponse(message=chat_message_out(assistant_row, structured_content))
+
+
+def chat_message_out(row: dict, structured_content: dict | None = None) -> ChatMessageOut:
+    if not structured_content:
+        return ChatMessageOut.model_validate(row)
+    return ChatMessageOut.model_validate({**row, "structured_content": structured_content})

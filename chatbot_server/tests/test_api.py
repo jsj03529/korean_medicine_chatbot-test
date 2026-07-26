@@ -104,6 +104,41 @@ def answerable_answer() -> GeneratedAnswer:
     )
 
 
+def service_pack(question: str) -> EvidencePack:
+    return EvidencePack(
+        question=question,
+        route="hospital_service",
+        route_reason="hospital service",
+        matched_terms=["파킨슨"],
+        concept_matches=[
+            {
+                "concept_id": "parkinson_disease",
+                "concept_type": "condition",
+                "role": "condition",
+                "matched_text": "파킨슨",
+                "match_source": "question",
+            }
+        ],
+        answerable=True,
+        evidence_items=[],
+        review_items=[],
+        blocked_reasons=[],
+    )
+
+
+def service_answer_with_phone() -> GeneratedAnswer:
+    return GeneratedAnswer(
+        answerable=True,
+        route="hospital_service",
+        answer="파킨슨 진료 문의는 042-470-9000으로 확인해 주세요.",
+        citations=[],
+        safety_notes=[],
+        model="test-model",
+        used_evidence_item_ids=[],
+        blocked_reasons=[],
+    )
+
+
 def test_empty_content_returns_validation_error() -> None:
     repo = InMemoryRepository()
     client = client_with_repo(repo)
@@ -153,6 +188,53 @@ def test_blocked_question_stores_messages_and_unanswered(monkeypatch) -> None:
     assert body["message"]["sessionId"] == session_id
     assert [message["role"] for message in repo.messages] == ["user", "assistant"]
     assert len(repo.questions) == 1
+
+
+def test_contact_details_are_structured_not_mixed_into_answer(monkeypatch) -> None:
+    repo = InMemoryRepository()
+    monkeypatch.setattr("app.routes.chat.build_pack", lambda question, settings: service_pack(question))
+    monkeypatch.setattr("app.routes.chat.generate_answer", lambda pack, settings: service_answer_with_phone())
+
+    session_id = "00000000-0000-0000-0000-000000000001"
+    client = client_with_repo(repo)
+    try:
+        response = client.post(
+            "/api/chat/messages",
+            json={"sessionId": session_id, "content": "파킨슨 진료 예약은 어디로 전화하면 돼?"},
+        )
+    finally:
+        close_client(client)
+
+    body = response.json()
+    assert response.status_code == 200
+    assert "042-470-9000" not in body["message"]["content"]
+    contact = body["message"]["structuredContent"]["contacts"][0]
+    assert contact["department"] == "뇌신경센터"
+    assert contact["purpose"] == "파킨슨 진료 문의"
+    assert contact["phone"] == "042-470-9000"
+    assert repo.messages[-1]["metadata"]["structuredContent"]["contacts"][0]["phone"] == "042-470-9000"
+
+
+def test_admission_phone_routes_to_admission_desk(monkeypatch) -> None:
+    repo = InMemoryRepository()
+    monkeypatch.setattr("app.routes.chat.build_pack", lambda question, settings: answerable_pack(question))
+    monkeypatch.setattr("app.routes.chat.generate_answer", lambda pack, settings: answerable_answer())
+
+    session_id = "00000000-0000-0000-0000-000000000001"
+    client = client_with_repo(repo)
+    try:
+        response = client.post(
+            "/api/chat/messages",
+            json={"sessionId": session_id, "content": "입원 문의 전화번호 알려줘"},
+        )
+    finally:
+        close_client(client)
+
+    contacts = response.json()["message"]["structuredContent"]["contacts"]
+    assert response.status_code == 200
+    assert contacts[0]["department"] == "원무팀 입·퇴원 창구"
+    assert contacts[0]["purpose"] == "입원 문의"
+    assert contacts[0]["phone"] == "042-470-9102"
 
 
 def test_rewrite_receives_recent_six_previous_messages_in_order(monkeypatch) -> None:

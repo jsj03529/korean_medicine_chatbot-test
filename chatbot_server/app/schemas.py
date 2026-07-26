@@ -15,12 +15,36 @@ class ChatSessionOut(BaseModel):
     started_at: str = Field(serialization_alias="startedAt")
 
 
+class MessageContactOut(BaseModel):
+    department: str
+    purpose: str
+    phone: str | None = None
+    available_hours: str | None = Field(
+        default=None,
+        validation_alias="availableHours",
+        serialization_alias="availableHours",
+    )
+    contact_type: str | None = Field(default=None, validation_alias="contactType", serialization_alias="contactType")
+    valid_from: str | None = Field(default=None, validation_alias="validFrom", serialization_alias="validFrom")
+    valid_until: str | None = Field(default=None, validation_alias="validUntil", serialization_alias="validUntil")
+    source_url: str | None = Field(default=None, validation_alias="sourceUrl", serialization_alias="sourceUrl")
+    topic_code: str | None = Field(default=None, validation_alias="topicCode", serialization_alias="topicCode")
+
+
+class MessageStructuredContentOut(BaseModel):
+    contacts: list[MessageContactOut] = Field(default_factory=list)
+
+
 class ChatMessageOut(BaseModel):
     id: str
     session_id: str = Field(serialization_alias="sessionId")
     role: ChatRole
     content: str
     created_at: str = Field(serialization_alias="createdAt")
+    structured_content: MessageStructuredContentOut | None = Field(
+        default=None,
+        serialization_alias="structuredContent",
+    )
 
 
 class CreateMessageIn(BaseModel):
